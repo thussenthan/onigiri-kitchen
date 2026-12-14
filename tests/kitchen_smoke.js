@@ -63,6 +63,14 @@ async function main() {
   }
   const mon = await page.evaluate(() => document.getElementById('ok-mon').textContent);
   check(/^[\d,. ]+$/.test(mon.trim()), `kitchen: the purse shows "${mon}" after tips were paid`);
+  // closing up for the night: the curtains and the door are remembered
+  const box = await page.locator('#ok-canvas').boundingBox();
+  const at = (x, y) => page.mouse.click(box.x + (x / 320) * box.width, box.y + (y / 180) * box.height);
+  await at(15, 50); // a tied-back curtain
+  await at(277, 100); // the doorway
+  await page.waitForTimeout(300);
+  const shut = await page.evaluate(() => window.__sent.filter((m) => m.includes('shut_for_night')).pop() || '');
+  check(/shut_for_night":"\d+-\d+-\d+ curtains door"/.test(shut), `kitchen: closing the curtains and door saved ${shut || 'nothing'}`);
   // the keyboard: arrows pick something to tap, letters open the buttons, and typing isn't hijacked
   await page.focus('#ok-canvas');
   // (the things to tap are rebuilt every frame: on a slow machine the first press can come before the first one)

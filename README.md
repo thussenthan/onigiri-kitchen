@@ -17,7 +17,7 @@ break, nothing that gets sick or dies.
 
 - **A living pixel restaurant.** Click Onigiri's restaurant widget and your restaurant opens: lanterns,
   noren curtain in your restaurant's theme colour, and a window onto Mt. Fuji that follows your real clock
-  and the season. Everything is drawn in code, with no image files.
+  and the season. At bedtime, draw the curtains and slide the door shut. Everything is drawn in code, with no image files.
 - **Guests come from studying.** Every 10 reviews in a deck brings a guest from that deck, and each deck
   gets its own look. Getting a leech card right sends a grumpy sour-plum guest who cheers up once fed.
   Finishing a focus session sends a golden guest. Guests are counted from Anki's review log for the day, so

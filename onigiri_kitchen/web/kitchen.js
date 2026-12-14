@@ -618,6 +618,96 @@
 
   // --------------------------------------------------------------- window
   const WIN = { x: 12, y: 16, w: 82, h: 60 };
+
+  // ------------------------------------------------- closing up for the night
+  // Curtains you can draw over the window and a sliding door (引き戸) you can
+  // shut. Both stay as you left them until the morning (or the next time you
+  // open the kitchen that same night), then open by themselves at dawn.
+  // Guests still come in for your reviews: the door slides open to let them through.
+  function nightKey() {
+    // until 7 in the morning, it's still the evening before
+    const d = new Date(Date.now() - 7 * 3600e3);
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+  const SHUT = (() => {
+    const [key, ...what] = String(conf.shut_for_night || '').split(' ');
+    return key === nightKey() ? new Set(what) : new Set();
+  })();
+  let curtainsShut = SHUT.has('curtains');
+  let doorShut = SHUT.has('door');
+  let curtainT = curtainsShut ? 1 : 0; // 0 open, 1 drawn
+  let doorT = doorShut ? 1 : 0; // 0 open, 1 shut
+  function saveShut() {
+    const what = [curtainsShut && 'curtains', doorShut && 'door'].filter(Boolean);
+    conf.shut_for_night = what.length ? `${nightKey()} ${what.join(' ')}` : '';
+    send('conf', JSON.stringify({ shut_for_night: conf.shut_for_night }));
+  }
+  function toggleCurtains() {
+    curtainsShut = !curtainsShut;
+    saveShut();
+    OKSound.pluck(curtainsShut ? 2 : 5);
+  }
+  function toggleDoor() {
+    doorShut = !doorShut;
+    if (!doorShut) norenSway = 1; // the noren goes back out
+    saveShut();
+    OKSound.pop();
+  }
+  // a guest walking in or out has the door slide open for them
+  const guestAtDoor = () => customers.some((c) => (c.state === 'walk' || c.state === 'leave') && c.x > DOOR_X - 20);
+  function updateShutters(dt) {
+    const step = (v, to, speed) => (v < to ? Math.min(to, v + dt * speed) : Math.max(to, v - dt * speed));
+    curtainT = step(curtainT, curtainsShut ? 1 : 0, 1.6);
+    doorT = step(doorT, doorShut && !guestAtDoor() ? 1 : 0, 2.6);
+  }
+  // at dawn the curtains and door open again
+  function openUpForTheDay() {
+    if (!curtainsShut && !doorShut) return;
+    curtainsShut = false;
+    doorShut = false;
+    norenSway = 1;
+    saveShut();
+  }
+
+  // 暖簾-style curtains in indigo kasuri cloth, hung from a rail under the blind
+  const CURTAIN = '#34466e';
+  // how wide each curtain is: 7px tied back, half the window when drawn
+  const curtainWidth = () => Math.round(7 + (Math.floor((WIN.w - 4) / 2) - 7) * curtainT);
+  // rain, snow and petals outside only show through the gap between the curtains
+  const behindCurtains = (x) => x < WIN.x + 2 + curtainWidth() || x + 2 > WIN.x + WIN.w - 2 - curtainWidth();
+  function drawCurtains() {
+    const { x, y, w } = WIN;
+    const top = y + 5;
+    const hgt = WIN.h - 7;
+    const pw = curtainWidth();
+    for (const side of [0, 1]) {
+      const px = side ? x + w - 2 - pw : x + 2;
+      for (let i = 0; i < pw; i++) {
+        // soft folds: lighter and darker stripes, closer together when bunched
+        const fold = Math.sin((i / Math.max(1, pw)) * Math.PI * (curtainT > 0.5 ? 5 : 3));
+        R(px + i, top, 1, hgt, shade(CURTAIN, fold * 0.12));
+      }
+      // little white kasuri flecks
+      for (let r = 4; r < hgt - 2; r += 6) {
+        for (let c = (r / 6) % 2 ? 2 : 5; c < pw - 1; c += 6) P(px + c, top + r, '#c9d3e6');
+      }
+      R(px, top + hgt - 1, pw, 1, shade(CURTAIN, -0.3));
+      // tie-back cord when open
+      if (curtainT < 0.15) {
+        const tx = side ? px - 1 : px;
+        R(tx, top + Math.round(hgt * 0.55), pw + 1, 2, '#c8a24a');
+      }
+    }
+    // the rail
+    R(x + 1, top - 1, w - 2, 1, C.woodDk);
+    if (curtainT > 0.5) {
+      regions.push({ x, y, w, h: WIN.h, label: '<b>カーテン</b> Curtains\nDrawn for the night. Click to open them', click: toggleCurtains });
+    } else {
+      const label = '<b>カーテン</b> Curtains\nClick to draw them';
+      regions.push({ x: x + 1, y: top, w: pw + 2, h: hgt, label, click: toggleCurtains });
+      regions.push({ x: x + w - 3 - pw, y: top, w: pw + 2, h: hgt, label, click: toggleCurtains });
+    }
+  }
   let clouds = [{ x: 10, y: 8, s: 1 }, { x: 55, y: 16, s: 0 }, { x: 90, y: 5, s: 1 }];
   let stars = Array.from({ length: 16 }, (_, i) => ({ x: (i * 37) % 76, y: (i * 23) % 30, p: i }));
 
@@ -788,7 +878,8 @@
     // sill
     R(x - 2, y + ih, w + 4, 3, C.woodMd);
     R(x - 2, y + ih, w + 4, 1, C.woodHi);
-    regions.push({ x, y, w, h: ih, label: `<b>窓</b> Window\n${SEASON_LABEL}${raining ? ' · rain' : ''}\n${forestSize()} of ${FOREST.length} trees outside: more cards plant more`, click: () => callSparrow() });
+    if (curtainT <= 0.5) regions.push({ x, y, w, h: ih, label: `<b>窓</b> Window\n${SEASON_LABEL}${raining ? ' · rain' : ''}\n${forestSize()} of ${FOREST.length} trees outside: more cards plant more`, click: () => callSparrow() });
+    drawCurtains();
   }
 
   // -------------------------------------------------------------- lanterns
@@ -977,6 +1068,69 @@
   }
 
   // ------------------------------------------------------------------ door
+  // 引き戸: a wooden sliding door with shoji paper above a wooden kickboard. It
+  // slides in from the left; guests waiting outside show as shadows on the paper.
+  function drawSlidingDoor(x, y, w, dh, waiting) {
+    if (doorT > 0.01) {
+      const ease = doorT * doorT * (3 - 2 * doorT);
+      const dx = x - w + Math.round(w * ease);
+      gRef.save();
+      gRef.beginPath();
+      gRef.rect(x, y, w, dh);
+      gRef.clip();
+      const paper = '#efe3c4';
+      const kick = 34; // wooden lower panel
+      R(dx, y, w, dh, C.woodDk);
+      R(dx + 3, y + 3, w - 6, dh - kick - 4, paper);
+      // shadows of anyone waiting outside, on the paper
+      for (let i = 0; i < waiting; i++) {
+        const gx = dx + 8 + i * 11;
+        const gy = y + dh - kick - 20 - (Math.floor(time * 2 + i) % 2);
+        const sh = 'rgba(60,44,30,0.28)';
+        R(gx + 2, gy, 3, 1, sh); R(gx + 1, gy + 1, 5, 4, sh); R(gx, gy + 6, 7, 12, sh);
+      }
+      // kumiko lattice
+      for (let lx = dx + 3 + 8; lx < dx + w - 4; lx += 9) R(lx, y + 3, 1, dh - kick - 4, C.wood);
+      for (let ly = y + 3 + 10; ly < y + dh - kick - 2; ly += 11) R(dx + 3, ly, w - 6, 1, C.wood);
+      // kickboard planks
+      R(dx + 3, y + dh - kick, w - 6, kick - 3, C.woodMd);
+      for (let ly = y + dh - kick + 8; ly < y + dh - 4; ly += 8) R(dx + 3, ly, w - 6, 1, shade(C.woodMd, -0.2));
+      R(dx + 3, y + dh - kick - 1, w - 6, 1, C.woodHi);
+      // finger pull near the leading edge
+      R(dx + w - 8, y + dh - kick - 16, 3, 7, C.woodDk);
+      R(dx + w - 7, y + dh - kick - 15, 1, 5, '#2b1c12');
+      gRef.restore();
+    }
+    const label = doorShut
+      ? '<b>引き戸</b> Door\nShut for the night. Guests still slide it open to come in.\nClick to open up'
+      : '<b>引き戸</b> Door\nClick to slide it shut for the night';
+    const top = doorShut ? 0 : 32; // (the noren has the top when it's out)
+    regions.push({ x, y: y + top, w, h: dh - top, label, click: toggleDoor });
+  }
+
+  function drawNoren(x, y, w) {
+    // noren (split curtain in the restaurant's theme colour)
+    const nc = theme;
+    const panels = 3;
+    const pw = Math.floor((w - 2) / panels);
+    for (let p = 0; p < panels; p++) {
+      const px = x + 1 + p * pw;
+      const sway = Math.round(Math.sin(time * 2 + p) * norenSway * 3);
+      for (let r = 0; r < 30; r++) {
+        const off = Math.round((r / 30) * sway);
+        R(px + off, y + r, pw - 1, 1, r < 2 ? shade(nc, -0.25) : nc);
+      }
+    }
+    // emblem: white circle with an onigiri
+    ellipse(x + w / 2, y + 16, 6, 6, '#fbf7ee');
+    R(x + w / 2 - 0.5, y + 12, 1, 1, nc);
+    R(x + w / 2 - 1.5, y + 13, 3, 1, nc);
+    R(x + w / 2 - 2.5, y + 14, 5, 2, nc);
+    R(x + w / 2 - 2.5, y + 16, 5, 3, shade(nc, -0.35));
+    R(x - 3, y - 1, w + 6, 2, C.wood);
+    regions.push({ x, y, w, h: 32, label: '<b>暖簾</b> Noren\nThe shop curtain. Hung out when you are open.', click: () => { norenSway = 1; OKSound.pop(); } });
+  }
+
   function drawDoor(h) {
     const x = 256;
     const y = 22;
@@ -998,40 +1152,29 @@
       R(gx, gy + 7, 7, 3, night ? '#3a4a5a' : '#6f8a7a');
       P(gx + 2, gy + 4, '#6a5a50'); P(gx + 4, gy + 4, '#6a5a50');
     }
+    drawSlidingDoor(x, y, w, dh, waiting);
     // frame
     R(x - 3, y - 3, w + 6, 3, C.woodDk);
     R(x - 3, y, 3, dh, C.woodDk);
     R(x + w, y, 3, dh, C.woodDk);
     R(x - 1, y, 1, dh, C.woodHi);
-    // noren (split curtain in the restaurant's theme colour)
-    const nc = theme;
-    const panels = 3;
-    const pw = Math.floor((w - 2) / panels);
-    for (let p = 0; p < panels; p++) {
-      const px = x + 1 + p * pw;
-      const sway = Math.round(Math.sin(time * 2 + p) * norenSway * 3);
-      for (let r = 0; r < 30; r++) {
-        const off = Math.round((r / 30) * sway);
-        R(px + off, y + r, pw - 1, 1, r < 2 ? shade(nc, -0.25) : nc);
-      }
+    if (doorShut) {
+      // the noren is taken in when you close up; a hook is all that's left
+      R(x + w / 2 - 1, y, 2, 2, C.woodDk);
+      R(x - 3, y - 1, w + 6, 2, C.wood);
+    } else {
+      drawNoren(x, y, w);
     }
-    // emblem: white circle with an onigiri
-    ellipse(x + w / 2, y + 16, 6, 6, '#fbf7ee');
-    R(x + w / 2 - 0.5, y + 12, 1, 1, nc);
-    R(x + w / 2 - 1.5, y + 13, 3, 1, nc);
-    R(x + w / 2 - 2.5, y + 14, 5, 2, nc);
-    R(x + w / 2 - 2.5, y + 16, 5, 3, shade(nc, -0.35));
-    R(x - 3, y - 1, w + 6, 2, C.wood);
-    regions.push({ x, y, w, h: 32, label: '<b>暖簾</b> Noren\nThe shop curtain. Hung out when you are open.', click: () => { norenSway = 1; OKSound.pop(); } });
 
     // open / preparing plaque
     const preparing = timer.phase === 'focus';
     R(239, 62, 13, 24, C.woodDk);
-    R(240, 63, 11, 22, preparing ? '#e8dcc0' : '#f3e6c8');
+    R(240, 63, 11, 22, preparing ? '#e8dcc0' : doorShut ? '#e6e1d4' : '#f3e6c8');
     R(245, 58, 1, 4, '#2b1c12');
     regions.push({
       x: 239, y: 58, w: 13, h: 28,
-      label: preparing ? '<b>準備中</b> Preparing\nA focus session is running. Guests are lining up.' : '<b>営業中</b> Open for business',
+      label: preparing ? '<b>準備中</b> Preparing\nA focus session is running. Guests are lining up.'
+        : doorShut ? '<b>閉店中</b> Closed for the night\nGuests still drop in for your reviews.' : '<b>営業中</b> Open for business',
       click: () => OKSound.pop(),
     });
   }
@@ -3859,6 +4002,7 @@
   }
   function drawParticles() {
     for (const p of particles) {
+      if (p.clip && behindCurtains(p.x)) continue;
       if (p.type === 'heart') {
         g.globalAlpha = clamp(p.life, 0, 1);
         const x = Math.round(p.x);
@@ -4045,9 +4189,9 @@
     }
     // plaque
     const preparing = timer.phase === 'focus';
-    v.fillStyle = preparing ? '#6b5a4a' : '#9a2f22';
+    v.fillStyle = preparing ? '#6b5a4a' : doorShut ? '#34466e' : '#9a2f22';
     v.font = `700 ${Math.round(4.2 * s)}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif`;
-    (preparing ? '準備中' : '営業中').split('').forEach((ch, k) => v.fillText(ch, 245.5 * s, (67.5 + k * 6.5) * s));
+    (preparing ? '準備中' : doorShut ? '閉店中' : '営業中').split('').forEach((ch, k) => v.fillText(ch, 245.5 * s, (67.5 + k * 6.5) * s));
     if (has('shinagaki')) {
       v.fillStyle = '#2b2622';
       v.font = `700 ${Math.round(3.6 * s)}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif`;
@@ -4126,6 +4270,7 @@
     const gdt = rush ? dt * 4 : dt;
     for (const k of Object.keys(shake)) shake[k] = Math.max(0, shake[k] - dt);
     norenSway = Math.max(0, norenSway - dt * 0.8);
+    updateShutters(dt);
 
     // chef
     chef.blink -= dt;
@@ -4293,6 +4438,7 @@
     if (lanternAutoState !== on) {
       lanternAutoState = on;
       lanternsOn = on;
+      if (!on) openUpForTheDay();
       LAMP_IDS.forEach((id, i) => lampOn(id, on, 0, 0, 0.8 + i * 0.6));
     }
   }

@@ -25,10 +25,11 @@ from .state import BIRD_COLORS, CATALOG, PET_FOR_SPECIES, CATALOG_BY_ID, anki_to
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.11.1"
+VERSION = "1.11.2"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.11.2": ["Close up for the night: click the window to draw the curtains, and the doorway to slide the door shut. Guests still come in, and it all opens again at dawn."],
     "1.11.1": ["The restaurant works from the keyboard: Tab to the picture, arrow keys choose, Enter taps. Press ? for the letter shortcuts (S shop, P pets, T stats, F focus timer, M mute)."],
     "1.11.0": ["Guests who are mid-meal when you close the kitchen no longer lose their tip.",
                "Renaming a deck can't bring a second round of guests any more.",
@@ -69,6 +70,7 @@ DEFAULT_CONF: Dict[str, Any] = {
     "last_pet": "",  # which pet's tab the Pets card opened on last
     "radio_on": False,  # the shelf radio, if you left it playing
     "shop_closed": [],  # shop sections you folded away
+    "shut_for_night": "",  # curtains/door you closed, and which night (they open at dawn)
     "onigiri_progress_popups": False,  # Onigiri's "Daily Special: 25% / 50% / 75% complete" pop-ups
 }
 

@@ -24,5 +24,6 @@
     "last_pet": "",
     "radio_on": false,
     "shop_closed": [],
+    "shut_for_night": "",
     "onigiri_progress_popups": false
 }

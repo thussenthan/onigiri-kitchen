@@ -2,6 +2,10 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.11.2
+
+- Close up for the night: the window has curtains (click to draw or open them) and the doorway a sliding door (click to shut it). With the door shut the noren is taken in and the sign reads 閉店中 (closed); guests waiting outside show as shadows on the paper, and the door still slides open to let them in. Both stay as you left them until dawn, then open by themselves. Suggested in an AnkiWeb review.
+
 ## 1.11.1
 
 - Keyboard: Tab to the restaurant picture, then the arrow keys step through everything you can tap, Enter or Space taps it and Esc lets go (it is read out to screen readers too). Plain letters open the buttons: **S** shop, **P** pets, **T** stats, **F** focus timer, **,** timer settings, **M** mute, **C** postcard, **?** the list. Nothing with Ctrl, Cmd or Alt is used, and none work while you're typing or in a pop-up.

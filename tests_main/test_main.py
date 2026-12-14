@@ -28,6 +28,13 @@ def test_settings_are_kept_inside_sensible_bounds(main):
     assert saved["sound"] is False and "bogus" not in saved
 
 
+def test_the_curtains_and_door_you_closed_are_remembered(main):
+    saved = {}
+    main.mw.addonManager.writeConfig = lambda n, c: saved.update(c)
+    main.write_conf({"shut_for_night": "2026-12-14 curtains door"})
+    assert saved["shut_for_night"] == "2026-12-14 curtains door"
+
+
 def test_the_kitchen_works_out_the_tip_and_pays_a_seated_guest_once(main):
     main.state.add_guest({"deck": "Spanish", "kind": "regular"})
     guest = cmd(main, "claim")

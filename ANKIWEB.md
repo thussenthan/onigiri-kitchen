@@ -24,7 +24,7 @@ You study, guests arrive. You take a break, you get to enjoy them.
 ![The restaurant, in motion](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/kitchen.gif)
 
 ### Features
-- **A living pixel restaurant.** Click Onigiri's restaurant widget to open it. Lanterns, a noren curtain in your theme colour, and a window onto Mt. Fuji that follows your real clock and the seasons.
+- **A living pixel restaurant.** Click Onigiri's restaurant widget to open it. Lanterns, a noren curtain in your theme colour, and a window onto Mt. Fuji that follows your real clock and the seasons. At bedtime, draw the curtains and slide the door shut.
 - **Guests come from studying.** Every 10 reviews in a deck brings a guest from that deck, and each deck has its own look. Getting a leech right sends a grumpy sour-plum guest who cheers up once fed.
 - **Your Onigiri Specials are on the menu:** guests order dishes from your Specials Book, so the menu grows with every Daily Special you finish, and golden guests order today's special. Rarer specials tip more (and once you've finished today's special in Onigiri, golden guests tip extra, the chef cheers and the 本日 tag gets a 済 seal), collecting them earns rewards for your restaurant (including a お品書き menu board), the chef announces each new dish, and he cheers when your Onigiri restaurant levels up.
 - **A daily goal party:** reach your daily card goal (100 by default, change it in settings) and your restaurant throws a little fireworks party the next time you visit.
