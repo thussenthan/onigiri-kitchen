@@ -35,8 +35,9 @@ window.OK_INIT = {
   pets: petsMap,
   pet: petState, petRareGifts: [{"id": "omamori", "jp": "招き猫お守り", "name": "Lucky cat charm", "desc": "A golden maneki-neko charm. Rare!", "rare": "1"}, {"id": "koban", "jp": "小判", "name": "Gold koban", "desc": "An old gold coin. Worth 25 mon!", "rare": "1"}, {"id": "kanzashi", "jp": "簪", "name": "Kanzashi", "desc": "A delicate hairpin with a tiny sakura. Rare!", "rare": "1"}], petMilestones: {"collar": {"kind": "pets", "need": 50}, "bandana": {"kind": "pets", "need": 200}, "bell": {"kind": "pets", "need": 500}, "fancy_bed": {"kind": "fish", "need": 25}, "kotatsu": {"kind": "fish", "need": 100}}, petsPerDay: 20, petAway: parseInt(q.get('away')||'0'), petStages: SP_STAGES, levelUp: q.has('levelup') ? {from: 19, to: parseInt(q.get('level')||'24')} : null, goalParty: parseInt(q.get('party')||'0'), specials: q.has('nospecials') ? {found:false, book:[], today:null} : q.has('specialdone') && PD.specials.today ? Object.assign({}, PD.specials, {today: Object.assign({}, PD.specials.today, {done: true})}) : PD.specials, specialCheer: q.has('specialcheer'), petSpecies: PD.petSpecies, puffleColors: PD.puffleColors, birdColors: PD.birdColors, puffleColorPrice: PD.puffleColorPrice, petGifts: GIFTS,
   reason: q.get('reason')||'',
-  onigiri: {found:true, name: q.get('name')||'Onigiri Kitchen', level: parseInt(q.get('level')||'24'), xpInto: 1219, xpNext: 2450, themeColor: '#'+(q.get('color')||'D49083')},
-  state: {mon: mock.mon, owned: mock.owned, hidden: [], guestsWaiting: guests.length, servedTotal: 0, today:{date:'2026-09-25', reviews:142, focus_done:2}, firstSeen:'2026-09-01', ownedOn: q.has('bonsai') ? {bonsai: new Date(Date.parse('2026-09-25') - parseInt(q.get('bonsai'))*864e5).toISOString().slice(0,10)} : {}, tutorialDone: !q.has('tour'), puffleColor: q.get('puffle') || (SPECIES_ID==='puffle' ? 'blue' : ''), puffleColors: (q.get('puffles') || (SPECIES_ID==='puffle' ? (q.get('puffle')||'blue') : '')).split(',').filter(Boolean), birdColor: q.get('bird') || (SPECIES_ID==='bird' ? 'grey' : ''), birdColors: (q.get('birds') || (SPECIES_ID==='bird' ? (q.get('bird')||'grey') : '')).split(',').filter(Boolean)},
+  onigiri: {found:true, name: q.get('name')||'Onigiri Kitchen', level: parseInt(q.get('level')||'24'), xpInto: 1219, xpNext: 2450, themeColor: '#'+(q.get('color')||'D49083'), themeId: q.get('theme')||'default', owned: ['default', q.get('theme')||'default'].concat((q.get('restaurants')||'').split(',').filter(Boolean))},
+  roomStyles: PD.roomStyles, outfits: PD.outfits, tints: PD.tints, tintPrice: PD.tintPrice,
+  state: {mon: mock.mon, owned: mock.owned, hidden: [], guestsWaiting: guests.length, servedTotal: 0, today:{date:'2026-09-25', reviews:142, focus_done:2}, firstSeen:'2026-09-01', ownedOn: q.has('bonsai') ? {bonsai: new Date(Date.parse('2026-09-25') - parseInt(q.get('bonsai'))*864e5).toISOString().slice(0,10)} : {}, tutorialDone: !q.has('tour'), puffleColor: q.get('puffle') || (SPECIES_ID==='puffle' ? 'blue' : ''), puffleColors: (q.get('puffles') || (SPECIES_ID==='puffle' ? (q.get('puffle')||'blue') : '')).split(',').filter(Boolean), birdColor: q.get('bird') || (SPECIES_ID==='bird' ? 'grey' : ''), birdColors: (q.get('birds') || (SPECIES_ID==='bird' ? (q.get('bird')||'grey') : '')).split(',').filter(Boolean), room: {walls: q.get('walls')||q.get('room')||'', floor: q.get('floor')||q.get('room')||'', tables: q.get('tables')||q.get('room')||''}, roomStyles: (q.get('styles')||'').split(',').filter(Boolean), tints: (q.get('tints')||'').split(',').filter(Boolean), roomTint: {walls: q.get('twalls')||'', floor: q.get('tfloor')||'', tables: q.get('ttables')||'', cushions: q.get('tcushions')||''}, outfit: q.get('outfit')||'', outfits: (q.get('outfits')||'').split(',').filter(Boolean)},
   newRewards: (q.get('newrewards') || '').split(',').filter(Boolean),
   reviewsTotal: parseInt(q.get('trees') || '25000'),
   takeout: q.has('clean') ? {count:0, mon:0} : {count: 2, mon: 4},
@@ -60,6 +61,36 @@ window.pycmd = function(msg, cb){
   else if (cmd==='petcolor') { const o=JSON.parse(arg); const S0=window.OK_INIT.state; const ok=o.kind+'Colors', ck=o.kind+'Color'; const own=S0[ok]||[]; if(!own.includes(o.color)){ if(own.length){ if(mock.mon<250){cb&&cb({ok:false,msg:'Not enough mon',state:{}});return;} mock.mon-=250;} own.push(o.color);} S0[ok]=own; S0[ck]=o.color; r={ok:true, msg:o.color+'!', state:{mon:mock.mon, [ok]:own.slice(), [ck]:o.color}}; }
   else if (cmd==='pufflecolor') { const S0=window.OK_INIT.state; const own=S0.puffleColors||[]; if(!own.includes(arg)){ if(own.length){ if(mock.mon<250){cb&&cb({ok:false,msg:'Not enough mon',state:{}});return;} mock.mon-=250;} own.push(arg);} S0.puffleColors=own; S0.puffleColor=arg; r={ok:true, msg:arg+' puffle!', state:{mon:mock.mon, puffleColor:arg, puffleColors:own.slice()}}; }
   else if (cmd==='buy') { const it=PD.catalog.find(c=>c.id===arg); if (mock.mon>=it.price){ mock.mon-=it.price; mock.owned.push(arg); r={ok:true,msg:it.name+' added!',state:{mon:mock.mon, owned:mock.owned.slice(), hidden:mock.hidden}}; } else r={ok:false,msg:'Not enough mon',state:{}}; }
+  else if (cmd==='tint') {
+    const {part, tint} = JSON.parse(arg); const S0 = window.OK_INIT.state;
+    if (!tint || tint === 'onigiri' || S0.tints.includes(tint)) { S0.roomTint[part] = tint; r = {ok:true, msg:'Recoloured!'}; }
+    else if (mock.mon < PD.tintPrice) r = {ok:false, msg:'Not enough mon yet. Keep serving guests!'};
+    else { mock.mon -= PD.tintPrice; S0.tints.push(tint); S0.roomTint[part] = tint; r = {ok:true, msg:'Unlocked for every part of the room!'}; }
+    r.state = {mon: mock.mon, tints: S0.tints.slice(), roomTint: Object.assign({}, S0.roomTint)};
+  }
+  else if (cmd==='room' || cmd==='roombuy' || cmd==='outfit') {
+    // (the same rules as state.py: free if a matching restaurant is owned in Onigiri, else bought)
+    const S0 = window.OK_INIT.state, own = window.OK_INIT.onigiri.owned;
+    const st = (id) => PD.roomStyles.find((x) => x.id === id);
+    const free = (x) => !!x && (x.id === 'washoku' || x.onigiri.some((rid) => own.includes(rid)));
+    const have = (x) => free(x) || S0.roomStyles.includes(x.id);
+    if (cmd === 'room') {
+      const o = JSON.parse(arg); const parts = o.part === 'all' ? ['walls', 'floor', 'tables'] : [o.part];
+      if (o.style && !have(st(o.style))) r = {ok:false, msg:'Unlock that style first.', state:{}};
+      else { parts.forEach((pt) => { S0.room[pt] = o.style; }); r = {ok:true, msg: o.style ? st(o.style).name + '!' : 'Matching your Onigiri restaurant.', state:{room: Object.assign({}, S0.room)}}; }
+    } else if (cmd === 'roombuy') {
+      const x = st(arg);
+      if (have(x)) r = {ok:true, msg:'Already yours', state:{}};
+      else if (mock.mon < x.price) r = {ok:false, msg:'Not enough mon yet. Keep serving guests!', state:{}};
+      else { mock.mon -= x.price; S0.roomStyles.push(arg); r = {ok:true, msg: x.jp + ' ' + x.name + ' unlocked!', state:{mon: mock.mon, roomStyles: S0.roomStyles.slice()}}; }
+    } else {
+      const x = PD.outfits.find((o) => o.id === arg);
+      const ok = !x.price || x.onigiri.some((o) => own.includes(o)) || S0.outfits.includes(arg);
+      if (!ok && mock.mon < x.price) r = {ok:false, msg:'Not enough mon yet. Keep serving guests!', state:{}};
+      else { if (!ok) { mock.mon -= x.price; S0.outfits.push(arg); } S0.outfit = arg === 'hachimaki' ? '' : arg; r = {ok:true, msg: x.name + '!', state:{mon: mock.mon, outfit: S0.outfit, outfits: S0.outfits.slice()}}; }
+    }
+    if (r) r.owned = own;
+  }
   else if (cmd==='toggle') { const h=mock.hidden; const i=h.indexOf(arg); if(i>=0) h.splice(i,1); else h.push(arg); r={mon:mock.mon, owned:mock.owned, hidden:h, guestsWaiting: guests.length}; }
   cb && cb(r);
 };

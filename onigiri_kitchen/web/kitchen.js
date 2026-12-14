@@ -126,9 +126,13 @@
   document.documentElement.style.setProperty('--theme', theme);
   let rush = false;
 
+  // Seats come with your restaurant level (2 to 5); the 相席 shared table adds one more.
+  // With six, the third table grows longer and its two seats spread out.
   const SEAT_X = [54, 132, 82, 160, 216];
-  const seatCount = clamp(2 + Math.floor((onigiri.level || 0) / 5), 2, 5);
-  const seats = SEAT_X.slice(0, seatCount).map((x) => ({ x, guest: null }));
+  const SEAT_X6 = [54, 132, 82, 160, 210, 236];
+  const seatTotal = () => clamp(2 + Math.floor((onigiri.level || 0) / 5) + (S.owned.includes('aiseki') && !S.hidden.includes('aiseki') ? 1 : 0), 2, 6);
+  const seatLayout = (n) => (n >= 6 ? SEAT_X6 : SEAT_X).slice(0, n);
+  const seats = seatLayout(seatTotal()).map((x) => ({ x, guest: null }));
   const DOOR_X = 277;
 
   let time = 0;
@@ -582,39 +586,426 @@
   }
   bindHelpers();
 
-  function paintBackground() {
-    gRef = bg.getContext('2d');
-    try {
-      // wall planks
-      for (let x = 0; x < W; x += 16) {
-        R(x, 0, 16, 104, (x / 16) % 2 ? '#7f5230' : '#865733');
-        R(x, 0, 1, 104, '#5e3c22');
-        for (let i = 0; i < 9; i++) {
-          const gx = x + 2 + ((x * 7 + i * 29) % 13);
-          const gy = (x * 3 + i * 41) % 100;
-          R(gx, gy, 1, 3 + (i % 3), '#744a2a');
+  // ------------------------------------------------------------ room styles
+  // 内装: each style paints the walls (with the wainscot below them), the floor
+  // (the doma and the raised platform) and the tables with their seat cushions.
+  // Only colours and patterns change: every style keeps the same layout, so
+  // guests, pets, the window and the door line up in all of them. A style
+  // matching a restaurant you own in Onigiri is free; the rest are bought.
+  const ROOM_STYLES = INIT.roomStyles || [];
+  const ROOM_PARTS = ['walls', 'floor', 'tables'];
+  const hr = (i) => (((i * 9301 + 49297) % 233280) + 233280) % 233280 / 233280; // a steady "random" for patterns
+  const styleForRestaurant = (rid) => (ROOM_STYLES.find((st) => (st.onigiri || []).includes(rid)) || { id: 'washoku' }).id;
+  function roomPart(part) {
+    const id = (S.room || {})[part] || styleForRestaurant(onigiri.themeId || 'default');
+    return ROOM_ART[id] ? id : 'washoku';
+  }
+  // the wainscot rail and the step up to the platform, in a style's own colours
+  function rail(dark, light) { R(0, 86, W, 2, dark); R(0, 88, W, 1, light); }
+  function step(dark, edge) { R(0, 126, W, 3, dark); R(0, 125, W, 1, edge); }
+  function bricks(y0, y1, a, b, mortar) {
+    R(0, y0, W, y1 - y0, mortar);
+    for (let y = y0, row = 0; y < y1; y += 5, row++) {
+      for (let x = row % 2 ? -5 : 0, i = 0; x < W; x += 10, i++) R(x + 1, y + 1, 9, Math.min(4, y1 - y - 1), hr(row * 37 + i) < 0.5 ? a : b);
+    }
+  }
+  function checker(y0, y1, s, a, b) {
+    for (let y = y0, r = 0; y < y1; y += s, r++) for (let x = 0, c = 0; x < W; x += s * 2, c++) R(x, y, s * 2, Math.min(s, y1 - y), (r + c) % 2 ? a : b);
+  }
+  function flecks(y0, y1, n, cols, seed) {
+    for (let i = 0; i < n; i++) P(Math.floor(hr(seed + i * 3) * W), y0 + Math.floor(hr(seed + i * 7 + 1) * (y1 - y0)), cols[i % cols.length]);
+  }
+  // a plain four-legged table; most styles just change its colours
+  function plainTable(tx, tw, top, topHi, side, leg, shadow) {
+    R(tx, 146, tw, 4, top);
+    R(tx, 146, tw, 1, topHi);
+    R(tx, 150, tw, 3, side);
+    R(tx + 3, 153, 3, 5, leg);
+    R(tx + tw - 6, 153, 3, 5, leg);
+    R(tx + 2, 158, tw - 4, 1, shadow || 'rgba(0,0,0,0.18)');
+  }
+  // a round-topped table on one pedestal (café, sky hall, space station)
+  function pedestalTable(tx, tw, top, topHi, edge, leg) {
+    R(tx + 2, 145, tw - 4, 1, topHi);
+    R(tx, 146, tw, 3, top);
+    R(tx + 1, 149, tw - 2, 1, edge);
+    const mid = tx + Math.floor(tw / 2);
+    for (const px of tw > 40 ? [tx + 12, tx + tw - 13] : [mid - 1]) {
+      R(px, 150, 3, 7, leg);
+      R(px - 4, 157, 11, 1, leg);
+    }
+    R(tx + 4, 158, tw - 8, 1, 'rgba(0,0,0,0.15)');
+  }
+
+  const ROOM_ART = {
+    // 食堂: the original wooden diner
+    washoku: {
+      walls() {
+        for (let x = 0; x < W; x += 16) {
+          R(x, 0, 16, 104, (x / 16) % 2 ? '#7f5230' : '#865733');
+          R(x, 0, 1, 104, '#5e3c22');
+          for (let i = 0; i < 9; i++) {
+            const gx = x + 2 + ((x * 7 + i * 29) % 13);
+            const gy = (x * 3 + i * 41) % 100;
+            R(gx, gy, 1, 3 + (i % 3), '#744a2a');
+          }
         }
-      }
-      // top beam
-      R(0, 0, W, 3, C.woodDk);
-      R(0, 3, W, 1, '#6b4428');
-      // wainscot
-      R(0, 86, W, 2, C.woodDk);
-      R(0, 88, W, 16, '#6e4527');
-      for (let x = 6; x < W; x += 12) R(x, 88, 1, 16, '#5e3a20');
-      // doma (earth floor) and the raised tatami platform
-      R(0, 104, W, 24, '#8b7a64');
-      for (let i = 0; i < 70; i++) P((i * 53) % W, 106 + ((i * 17) % 20), i % 2 ? '#7d6d58' : '#9a8972');
-      R(0, 126, W, 3, C.woodDk);
-      R(0, 125, W, 1, '#a8743f');
-      R(0, 129, W, H - 129, C.tatami);
-      for (let y = 131; y < H; y += 2) R(0, y, W, 1, C.tatamiLn);
-      for (let x = 0; x < W; x += 80) R(x, 129, 2, H - 129, C.heri);
-      R(0, 155, W, 2, C.heri);
+        R(0, 0, W, 3, C.woodDk);
+        R(0, 3, W, 1, '#6b4428');
+        R(0, 86, W, 2, C.woodDk);
+        R(0, 88, W, 16, '#6e4527');
+        for (let x = 6; x < W; x += 12) R(x, 88, 1, 16, '#5e3a20');
+      },
+      floor() {
+        R(0, 104, W, 24, '#8b7a64');
+        for (let i = 0; i < 70; i++) P((i * 53) % W, 106 + ((i * 17) % 20), i % 2 ? '#7d6d58' : '#9a8972');
+        R(0, 126, W, 3, C.woodDk);
+        R(0, 125, W, 1, '#a8743f');
+        R(0, 129, W, H - 129, C.tatami);
+        for (let y = 131; y < H; y += 2) R(0, y, W, 1, C.tatamiLn);
+        for (let x = 0; x < W; x += 80) R(x, 129, 2, H - 129, C.heri);
+        R(0, 155, W, 2, C.heri);
+      },
+      table(tx, tw) { plainTable(tx, tw, C.woodHi, C.woodTop, C.wood, C.woodDk, C.tatamiDk); },
+      cushion: () => theme,
+    },
+    // 茶屋: shoji walls between dark posts, a stone floor and low lacquered tables
+    chaya: {
+      walls() {
+        R(0, 0, W, 86, '#efe6cf');
+        for (let x = 0; x < W; x += 20) R(x, 4, 1, 82, '#b89a70');
+        for (let y = 16; y < 86; y += 18) R(0, y, W, 1, '#b89a70');
+        for (let x = 0; x < W; x += 80) { R(x, 0, 4, 86, '#4a3220'); R(x + 3, 0, 1, 86, '#5e4430'); }
+        R(0, 0, W, 4, '#3a2618');
+        R(0, 4, W, 1, '#5e4430');
+        rail('#3a2618', '#6a4a32');
+        R(0, 89, W, 15, '#4a3220');
+        for (let x = 4; x < W; x += 8) R(x, 89, 1, 15, '#3a2618');
+      },
+      floor() {
+        R(0, 104, W, 22, '#8f8a80');
+        for (let y = 104, r = 0; y < 126; y += 7, r++) {
+          R(0, y, W, 1, '#77726a');
+          for (let x = (r % 2) * 9, i = 0; x < W; x += 14 + Math.floor(hr(r * 11 + i) * 8), i++) R(x, y, 1, 7, '#77726a');
+        }
+        flecks(105, 125, 40, ['#a19c92', '#837e75'], 5);
+        step('#3a2618', '#6a4a32');
+        R(0, 129, W, H - 129, '#7a5536');
+        for (let y = 129; y < H; y += 6) { R(0, y, W, 1, '#664429'); R(0, y + 1, W, 1, '#866043'); }
+        for (let y = 129, r = 0; y < H; y += 6, r++) for (let x = (r * 37) % 70; x < W; x += 70) R(x, y + 1, 1, 5, '#5a3b23');
+      },
+      table(tx, tw) { plainTable(tx, tw, '#3a2618', '#5e4430', '#2a1a10', '#1e130b'); R(tx, 149, tw, 1, '#8a2a20'); },
+      cushion: () => '#4f6e4a',
+    },
+    // 喫茶: a brick café with cream panelling and a herringbone floor
+    kissa: {
+      walls() {
+        bricks(0, 86, '#a5553a', '#9a4c33', '#c9a78a');
+        R(0, 0, W, 3, '#3b2a22');
+        R(0, 3, W, 1, '#5a4034');
+        rail('#5a4034', '#f6ead2');
+        R(0, 89, W, 15, '#e9dcc0');
+        for (let x = 2; x < W; x += 20) { R(x, 91, 16, 1, '#d4c4a2'); R(x, 91, 1, 11, '#d4c4a2'); R(x, 101, 16, 1, '#f6ecd8'); R(x + 15, 91, 1, 11, '#f6ecd8'); }
+      },
+      floor() {
+        const herring = (y0, y1, a, b, ln) => {
+          R(0, y0, W, y1 - y0, a);
+          for (let x = -20; x < W + 20; x += 8) {
+            for (let y = y0; y < y1; y++) {
+              const k = (y - y0) % 8;
+              P(x + k, y, ln);
+              if (hr(x * 3 + y) < 0.5) P(x + k + 4, y, b);
+            }
+          }
+        };
+        herring(104, 126, '#9a6a40', '#8c5e37', '#6f4628');
+        step('#3b2a22', '#c08a56');
+        herring(129, H, '#a8754a', '#9b6a40', '#7a4f2d');
+      },
+      table(tx, tw) { pedestalTable(tx, tw, '#f1e7d6', '#fbf5ea', '#c9b99c', '#2d2a28'); },
+      cushion: () => '#7a4a2a',
+    },
+    // 洋菓子店: striped wallpaper, a mint wainscot, checker tiles and marble
+    patisserie: {
+      walls() {
+        for (let x = 0; x < W; x += 12) { R(x, 0, 6, 86, '#f6d9e2'); R(x + 6, 0, 6, 86, '#fbeef2'); }
+        for (let y = 8, r = 0; y < 86; y += 14, r++) for (let x = 9 + (r % 2) * 6; x < W; x += 24) P(x, y, '#e9a8bd');
+        R(0, 0, W, 3, '#c98aa0');
+        R(0, 3, W, 1, '#f9e3ea');
+        rail('#ffffff', '#e6d0d8');
+        R(0, 89, W, 15, '#bfe3d4');
+        for (let x = 3; x < W; x += 16) { R(x, 91, 12, 11, '#acd6c4'); R(x, 91, 12, 1, '#d9f0e6'); }
+      },
+      floor() {
+        checker(104, 126, 6, '#f4efe6', '#cbb9d6');
+        step('#a68cb8', '#ffffff');
+        checker(129, H, 9, '#f7f2ea', '#d9c8e3');
+      },
+      table(tx, tw) {
+        plainTable(tx, tw, '#f3f0ec', '#ffffff', '#dedad4', '#c9a24a');
+        for (let i = 0; i < tw; i += 7) P(tx + i + 2, 147 + (i % 3), '#c9c4bd');
+      },
+      cushion: () => '#f0a6bc',
+    },
+    // タピオカ: candy-pastel walls dotted with tapioca pearls, terrazzo, bright tables
+    boba: {
+      walls() {
+        R(0, 0, W, 86, '#d9c8f0');
+        for (let y = 6, r = 0; y < 86; y += 12, r++) {
+          for (let x = 4 + (r % 2) * 10, i = 0; x < W; x += 20, i++) {
+            const c = ['#f6c6dd', '#bfe8dc', '#fbe7a6'][(r + i) % 3];
+            R(x, y, 4, 4, c); R(x + 1, y - 1, 2, 6, c); R(x - 1, y + 1, 6, 2, c);
+            P(x + 9, y + 6, '#4a3226'); P(x + 10, y + 6, '#4a3226'); P(x + 9, y + 7, '#4a3226'); P(x + 10, y + 7, '#5e4434');
+          }
+        }
+        R(0, 0, W, 3, '#8a6ab8');
+        R(0, 3, W, 1, '#eadcfa');
+        rail('#ffffff', '#cfe9e0');
+        R(0, 89, W, 15, '#a8e0cf');
+        for (let x = 0; x < W; x += 10) R(x, 95, 5, 2, '#f6c6dd');
+      },
+      floor() {
+        R(0, 104, W, 22, '#efe9e2');
+        flecks(104, 126, 160, ['#f28dbb', '#6ec1e4', '#f6c945', '#9ad08a', '#bba9de'], 3);
+        step('#8a6ab8', '#ffffff');
+        R(0, 129, W, H - 129, '#f6f1ea');
+        flecks(129, H, 320, ['#f28dbb', '#6ec1e4', '#f6c945', '#9ad08a', '#bba9de'], 91);
+      },
+      table(tx, tw, i) {
+        const c = ['#f28dbb', '#6ec1e4', '#f6c945'][i % 3];
+        plainTable(tx, tw, c, shade(c, 0.3), shade(c, -0.2), '#ffffff');
+      },
+      cushion: () => '#4fb3a6',
+    },
+    // 市場: painted plank walls with a chalk sign line, produce crates, concrete
+    ichiba: {
+      walls() {
+        for (let y = 0; y < 86; y += 6) { R(0, y, W, 6, (y / 6) % 2 ? '#6f7d62' : '#76846a'); R(0, y, W, 1, '#5d6a52'); }
+        R(0, 0, W, 3, '#3e3a30');
+        rail('#3e3a30', '#8c8466');
+        R(0, 88, W, 16, '#5a4632');
+        const produce = ['#d8403a', '#f08a2e', '#6fae45', '#e9c23c', '#8a4fb0'];
+        for (let x = 0, i = 0; x < W; x += 16, i++) {
+          R(x + 1, 92, 14, 12, '#b98a55');
+          R(x + 1, 96, 14, 1, '#9a7040');
+          R(x + 1, 100, 14, 1, '#9a7040');
+          R(x + 1, 92, 1, 12, '#8a6236');
+          const c = produce[i % produce.length];
+          for (let k = 0; k < 4; k++) ellipse(x + 3 + k * 3, 91 - (k % 2), 1, 1, c);
+        }
+      },
+      floor() {
+        R(0, 104, W, 22, '#9c9a94');
+        flecks(104, 126, 90, ['#8a8882', '#aeaca6'], 17);
+        for (let x = 0; x < W; x += 40) R(x, 104, 1, 22, '#87857f');
+        step('#5d5b55', '#c2c0ba');
+        R(0, 129, W, H - 129, '#b3b0a8');
+        flecks(129, H, 180, ['#a3a098', '#c2bfb7'], 41);
+        for (let x = 0; x < W; x += 40) R(x, 129, 1, H - 129, '#9d9a92');
+        R(0, 155, W, 1, '#9d9a92');
+      },
+      table(tx, tw) {
+        R(tx, 146, tw, 3, '#b98a55');
+        R(tx, 146, tw, 1, '#d6a874');
+        R(tx, 149, tw, 1, '#8a6236');
+        for (const lx of [tx + 3, tx + tw - 10]) { line(lx, 150, lx + 6, 157, '#6e4c2a'); line(lx + 6, 150, lx, 157, '#6e4c2a'); }
+        R(tx + 2, 158, tw - 4, 1, 'rgba(0,0,0,0.18)');
+      },
+      cushion: () => '#c2a274',
+    },
+    // 春節: red and gold walls, lacquer, a red carpet with a gold border
+    shunsetsu: {
+      walls() {
+        R(0, 0, W, 86, '#b8322a');
+        for (let y = 10, r = 0; y < 86; y += 16, r++) {
+          for (let x = 8 + (r % 2) * 16; x < W; x += 32) {
+            P(x, y - 2, '#e8c25a'); R(x - 1, y - 1, 3, 1, '#e8c25a'); R(x - 2, y, 5, 1, '#e8c25a'); R(x - 1, y + 1, 3, 1, '#e8c25a'); P(x, y + 2, '#e8c25a');
+            P(x, y, '#b8322a');
+          }
+        }
+        R(0, 0, W, 3, '#2a0e0c');
+        R(0, 3, W, 1, '#e8c25a');
+        rail('#2a0e0c', '#e8c25a');
+        R(0, 89, W, 15, '#6e1a16');
+        for (let x = 0; x < W; x += 12) R(x + 5, 93, 3, 7, '#8a2a22');
+        R(0, 102, W, 1, '#b8902e');
+      },
+      floor() {
+        R(0, 104, W, 22, '#5a2a22');
+        for (let x = 0; x < W; x += 16) R(x, 104, 1, 22, '#4a1f19');
+        R(0, 115, W, 1, '#4a1f19');
+        step('#2a0e0c', '#e8c25a');
+        R(0, 129, W, H - 129, '#a82a26');
+        R(0, 132, W, 1, '#e8c25a');
+        R(0, H - 3, W, 1, '#e8c25a');
+        for (let y = 136; y < H - 4; y += 2) R(0, y, W, 1, '#9e2622');
+      },
+      table(tx, tw) { plainTable(tx, tw, '#9a2018', '#c8412f', '#6e1610', '#1e0f0c'); R(tx, 149, tw, 1, '#e8c25a'); },
+      cushion: () => '#e8c25a',
+    },
+    // 庭園: a green lattice with flowers, a stone balustrade, raked gravel and grass
+    teien: {
+      walls() {
+        R(0, 0, W, 86, '#2f553d');
+        for (let d = -86; d < W; d += 10) { line(d, 0, d + 86, 86, '#4f7f5c'); line(d + 86, 0, d, 86, '#4f7f5c'); }
+        for (let i = 0; i < 46; i++) {
+          const x = Math.floor(hr(i * 5) * W);
+          const y = 4 + Math.floor(hr(i * 5 + 2) * 78);
+          const c = ['#f2a9c0', '#fbe7a6', '#ffffff'][i % 3];
+          P(x, y, c); P(x + 1, y, c); P(x, y + 1, c);
+        }
+        R(0, 0, W, 3, '#1e3a28');
+        rail('#c9c4b6', '#f4f1e8');
+        R(0, 89, W, 15, '#e6e2d6');
+        for (let x = 4; x < W; x += 10) { ellipse(x + 2, 96, 2, 4, '#d3cec0'); R(x, 90, 5, 1, '#f4f1e8'); }
+        R(0, 102, W, 2, '#c9c4b6');
+      },
+      floor() {
+        R(0, 104, W, 22, '#c9c2ae');
+        for (let y = 106; y < 126; y += 3) for (let x = 0; x < W; x++) if ((x + y) % 7) P(x, y, '#b9b29e');
+        step('#7a7466', '#e6e2d6');
+        R(0, 129, W, H - 129, '#6aa05a');
+        flecks(129, H, 260, ['#5a9050', '#7fb36a'], 23);
+        for (let x = 14, i = 0; x < W; x += 34, i++) {
+          ellipse(x, 140 + (i % 2) * 22, 9, 4, '#b9b4a8');
+          R(x - 6, 137 + (i % 2) * 22, 8, 1, '#d6d2c6');
+        }
+      },
+      table(tx, tw) { plainTable(tx, tw, '#f0ede4', '#ffffff', '#d6d2c6', '#2f553d'); },
+      cushion: () => '#d9a6c8',
+    },
+    // 天空: sky-blue walls with clouds and gold trim, pale marble
+    tenku: {
+      walls() {
+        for (let y = 0; y < 86; y++) R(0, y, W, 1, mix('#bcd8f2', '#f7f3e6', y / 86));
+        for (let i = 0; i < 9; i++) {
+          const x = Math.floor(hr(i * 13) * W);
+          const y = 12 + Math.floor(hr(i * 13 + 4) * 60);
+          ellipse(x, y, 10, 3, '#ffffff'); ellipse(x - 6, y + 1, 6, 2, '#ffffff'); ellipse(x + 7, y - 1, 5, 2, '#f4f8fc');
+        }
+        R(0, 0, W, 3, '#e8c25a');
+        R(0, 3, W, 1, '#fff3c4');
+        rail('#e8c25a', '#fff3c4');
+        R(0, 89, W, 15, '#f2efe8');
+        for (let x = 0; x < W; x += 24) line(x, 89, x + 12, 103, '#e3ddd0');
+        R(0, 102, W, 1, '#e8c25a');
+      },
+      floor() {
+        const marble = (y0, y1, base, vein, seed) => {
+          R(0, y0, W, y1 - y0, base);
+          for (let i = 0; i < 14; i++) {
+            let x = Math.floor(hr(seed + i) * W);
+            for (let y = y0; y < y1; y++) { P(x, y, vein); if (hr(seed + i * 31 + y) < 0.4) x += hr(seed + y) < 0.5 ? 1 : -1; }
+          }
+        };
+        marble(104, 126, '#ece6da', '#dcd3c2', 3);
+        step('#c9a24a', '#fff3c4');
+        marble(129, H, '#f4efe6', '#e4dccb', 77);
+        for (let x = 0; x < W; x += 40) R(x, 129, 1, H - 129, '#e8c25a');
+      },
+      table(tx, tw) { pedestalTable(tx, tw, '#ffffff', '#ffffff', '#e8c25a', '#c9a24a'); },
+      cushion: () => '#9cc3e6',
+    },
+    // 宇宙: steel panels with rivets and portholes, a grid floor, glowing trim
+    uchu: {
+      walls() {
+        R(0, 0, W, 86, '#5d6878');
+        for (let x = 0; x < W; x += 40) R(x, 0, 1, 86, '#4a5361');
+        for (let y = 0; y < 86; y += 28) R(0, y, W, 1, '#4a5361');
+        for (let x = 0; x < W; x += 40) for (let y = 0; y < 86; y += 28) { P(x + 3, y + 3, '#8792a2'); P(x + 36, y + 3, '#8792a2'); P(x + 3, y + 24, '#8792a2'); P(x + 36, y + 24, '#8792a2'); }
+        for (const [px, py] of [[308, 30], [308, 64]]) {
+          ellipse(px, py, 7, 7, '#a7b2c2');
+          ellipse(px, py, 5, 5, '#141a2e');
+          P(px - 2, py - 2, '#f5f0d8'); P(px + 2, py + 1, '#cfd8ff'); P(px - 1, py + 3, '#f5f0d8');
+          P(px - 3, py - 3, '#6f7f9a');
+        }
+        R(0, 0, W, 3, '#2a303c');
+        R(0, 3, W, 1, '#4fd1e0');
+        rail('#2a303c', '#4fd1e0');
+        R(0, 89, W, 15, '#3a4150');
+        for (let x = 0; x < W; x += 8) R(x, 97, 4, 2, '#4fd1e0');
+      },
+      floor() {
+        R(0, 104, W, 22, '#3a4150');
+        for (let x = 0; x < W; x += 8) R(x, 104, 1, 22, '#2a303c');
+        for (let y = 104; y < 126; y += 8) R(0, y, W, 1, '#2a303c');
+        step('#1e232c', '#4fd1e0');
+        R(0, 129, W, H - 129, '#5a6272');
+        for (let x = 0; x < W; x += 20) R(x, 129, 1, H - 129, '#4a5161');
+        for (let y = 129; y < H; y += 13) R(0, y, W, 1, '#4a5161');
+        for (let x = 0; x < W; x += 20) for (let y = 129; y < H; y += 13) { P(x + 2, y + 2, '#7a8292'); P(x + 17, y + 10, '#7a8292'); }
+      },
+      table(tx, tw) { pedestalTable(tx, tw, '#e8eef4', '#ffffff', '#4fd1e0', '#8792a2'); },
+      cushion: () => '#4fd1e0',
+    },
+  };
+
+  // 色 tints: recolour a part of any style, keeping its light and shade
+  const TINTS = INIT.tints || [];
+  const TINT_PRICE = INIT.tintPrice || 150;
+  function tintHex(part) {
+    const t = (S.roomTint || {})[part];
+    if (part === 'cushions' && t === 'onigiri') return theme;
+    const f = TINTS.find((x) => x.id === t);
+    return f ? f.hex : null;
+  }
+  function tintArea(ctx, x, y, w, h, hex) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'color';
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = hex;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+  function paintBackground() {
+    const ctx = bg.getContext('2d');
+    gRef = ctx;
+    try {
+      ROOM_ART[roomPart('walls')].walls();
+      if (tintHex('walls')) tintArea(ctx, 0, 0, W, 104, tintHex('walls'));
+      ROOM_ART[roomPart('floor')].floor();
+      if (tintHex('floor')) tintArea(ctx, 0, 104, W, H - 104, tintHex('floor'));
     } finally {
       gRef = g;
     }
   }
+  // Tables are drawn once per style, tint and size into a little canvas, then
+  // copied every frame (a tint needs the table on its own to colour only it).
+  const tableCache = new Map();
+  function drawStyledTable(tx, tw, i) {
+    const style = roomPart('tables');
+    const hex = tintHex('tables');
+    const key = `${style}|${hex}|${tx}|${tw}|${i}`;
+    let cv = tableCache.get(key);
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.width = tw + 8;
+      cv.height = 24;
+      const ctx = cv.getContext('2d');
+      const prev = gRef;
+      gRef = ctx;
+      ctx.translate(4 - tx, -140);
+      try { ROOM_ART[style].table(tx, tw, i); } finally { gRef = prev; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (hex) {
+        const shape = document.createElement('canvas');
+        shape.width = cv.width;
+        shape.height = cv.height;
+        shape.getContext('2d').drawImage(cv, 0, 0);
+        tintArea(ctx, 0, 0, cv.width, cv.height, hex);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(shape, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      if (tableCache.size > 40) tableCache.clear();
+      tableCache.set(key, cv);
+    }
+    gRef.drawImage(cv, tx - 4, 140);
+  }
+  const cushionColor = () => tintHex('cushions') || ROOM_ART[roomPart('tables')].cushion();
 
   // --------------------------------------------------------------- window
   const WIN = { x: 12, y: 16, w: 82, h: 60 };
@@ -1192,7 +1583,86 @@
     matsuri: { x: 0, y: 2, w: 98, h: 14, draw: () => {} },
     tanuki: { x: 302, y: 104, w: 17, h: 24, draw: drawTanuki },
     kamakura: { x: 83, y: 93, w: 15, h: 11, draw: drawKamakura },
+    poster: { x: 301, y: 24, w: 16, h: 22, draw: drawPoster },
+    denshoku: { x: 0, y: 80, w: 254, h: 8, draw: drawFairyLights },
+    shida: { x: 222, y: 100, w: 14, h: 26, draw: drawFern },
+    coffee: { x: 99, y: 91, w: 9, h: 13, draw: drawCoffee },
+    cakestand: { x: 54, y: 92, w: 7, h: 12, draw: drawCakeStand },
+    // (the shared table isn't decor in the room, it's the longer third table; this is its shop picture)
+    aiseki: { x: 0, y: 136, w: 54, h: 24, draw: (x) => {
+      const cu = cushionColor();
+      for (const sx of [x + 14, x + 40]) { R(sx - 6, 144, 13, 2, cu); R(sx - 6, 144, 13, 1, shade(cu, 0.2)); }
+      drawStyledTable(x + 2, 50, 2);
+    } },
   };
+
+  // ポスター: a faded Shōwa-style poster, a rising sun behind an onigiri
+  function drawPoster(x, y) {
+    const sw = shake.poster > 0 ? Math.round(Math.sin(shake.poster * 30)) : 0;
+    R(x + sw, y, 16, 22, '#3e2717');
+    R(x + 1 + sw, y + 1, 14, 20, '#f1e2c2');
+    ellipse(x + 8 + sw, y + 8, 5, 5, '#e0604b');
+    for (let r = 0; r < 6; r++) R(x + 8 - Math.min(r, 3) + sw, y + 6 + r, Math.min(r, 3) * 2 + 1, 1, '#fbf7ee');
+    R(x + 6 + sw, y + 10, 5, 2, C.nori);
+    R(x + 3 + sw, y + 15, 10, 1, '#9a2f22');
+    R(x + 4 + sw, y + 17, 8, 1, '#6b5a4a');
+    R(x + 5 + sw, y + 19, 6, 1, '#6b5a4a');
+    P(x + 2 + sw, y + 2, '#8a6a40'); P(x + 13 + sw, y + 2, '#8a6a40');
+  }
+  // 電飾: a string of little bulbs along the wall; tap to change their colours
+  let lightsMode = 0;
+  const LIGHT_SETS = [['#ffd27a', '#f28dbb', '#7fd1e0', '#9ad08a'], ['#ffd27a', '#ffb45a', '#fff3c4'], ['#7fd1e0', '#bfe8ff', '#9a8aff']];
+  function fairyBulbs() {
+    const out = [];
+    for (let x = 4, i = 0; x < 252; x += 9, i++) out.push([x, 83 + Math.round(Math.sin((x % 36) / 36 * Math.PI) * 2), i]);
+    return out;
+  }
+  function drawFairyLights() {
+    const set = LIGHT_SETS[lightsMode % LIGHT_SETS.length];
+    const dark = darkness(hourNow()) > 0.05;
+    for (let x = 0; x < 254; x++) P(x, 82 + Math.round(Math.sin((x % 36) / 36 * Math.PI) * 2), '#2b2b2b');
+    for (const [bx, by, i] of fairyBulbs()) {
+      const on = !dark || Math.sin(time * 2.2 + i * 1.7) > -0.6;
+      const c = set[i % set.length];
+      R(bx, by + 1, 2, 2, on ? c : shade(c, -0.45));
+      if (on && dark) P(bx, by + 1, '#ffffff');
+    }
+  }
+  // シダ: a potted fern, its fronds swaying a little
+  function drawFern(x, y) {
+    const sway = Math.round(Math.sin(time * 1.3) * 0.6 + (shake.shida > 0 ? Math.sin(shake.shida * 25) * 1.5 : 0));
+    R(x + 3, y + 18, 9, 8, '#b5562f'); R(x + 2, y + 18, 11, 2, '#c8693a'); R(x + 3, y + 24, 9, 2, '#8a3e22');
+    const leaf = ['#3f7a3a', '#5a9a46', '#4f8a40'];
+    const fronds = [[-6, -14], [-3, -17], [1, -18], [4, -16], [7, -12], [-7, -8], [8, -6]];
+    fronds.forEach(([dx, dy], k) => {
+      const ex = x + 7 + dx + sway * (dy < -12 ? 1 : 0);
+      line(x + 7, y + 18, ex, y + 18 + dy, leaf[k % 3]);
+      for (let t = 0.3; t < 1; t += 0.2) {
+        const px = Math.round(x + 7 + (ex - x - 7) * t);
+        const py = Math.round(y + 18 + dy * t);
+        P(px - 1, py, leaf[(k + 1) % 3]); P(px + 1, py, leaf[(k + 2) % 3]);
+      }
+    });
+  }
+  // 珈琲機: a little espresso machine; tap for a fresh cup
+  function drawCoffee(x, y) {
+    R(x, y, 9, 13, '#3a3a3a');
+    R(x + 1, y + 1, 7, 3, '#5a5a5a');
+    P(x + 2, y + 2, '#e0604b'); P(x + 4, y + 2, '#6fae45');
+    R(x + 1, y + 5, 7, 1, '#2a2a2a');
+    R(x + 4, y + 5, 1, 2, '#8a8a8a');
+    R(x + 2, y + 9, 5, 3, '#fbf7ee'); R(x + 3, y + 9, 3, 1, '#6b4426');
+    R(x, y + 12, 9, 1, '#2a2a2a');
+  }
+  // ケーキスタンド: a glass dome over today's cake
+  function drawCakeStand(x, y) {
+    R(x + 3, y + 10, 1, 2, '#c9c4bd'); R(x + 1, y + 11, 5, 1, '#c9c4bd');
+    R(x, y + 9, 7, 1, '#e6e2dc');
+    R(x + 1, y + 6, 5, 3, '#f6e1c6'); R(x + 1, y + 6, 5, 1, '#f9c6d6'); P(x + 3, y + 5, '#d8403a');
+    const glass = 'rgba(220,235,255,0.55)';
+    R(x + 1, y + 1, 5, 1, glass); R(x, y + 2, 1, 7, glass); R(x + 6, y + 2, 1, 7, glass); P(x + 3, y, glass);
+    P(x + 1, y + 3, '#ffffff');
+  }
 
   // かまくら: a snow hut on the counter; the candle inside glows after dark
   function drawKamakura(x, y) {
@@ -1518,7 +1988,7 @@
 
   function drawWallDecor() {
     drawClock();
-    for (const id of ['kakejiku', 'furin']) {
+    for (const id of ['denshoku', 'poster', 'kakejiku', 'furin']) {
       if (!has(id)) continue;
       const d = DECOR[id];
       d.draw(d.x, d.y, time);
@@ -1544,7 +2014,7 @@
     }
   }
   function drawFloorDecor() {
-    for (const id of ['bonsai', 'sakura', 'tanuki']) {
+    for (const id of ['bonsai', 'shida', 'sakura', 'tanuki']) {
       if (!has(id)) continue;
       const d = DECOR[id];
       d.draw(d.x, d.y, time);
@@ -1552,7 +2022,7 @@
     }
   }
   function drawCounterDecor() {
-    for (const id of ['maneki', 'kingyo', 'kamakura']) {
+    for (const id of ['maneki', 'cakestand', 'coffee', 'kingyo', 'kamakura']) {
       if (!has(id)) continue;
       const d = DECOR[id];
       d.draw(d.x, d.y, time);
@@ -1575,6 +2045,20 @@
       case 'sakura':
         for (let i = 0; i < 10; i++) particles.push({ x: d.x + rand(0, 16), y: d.y + rand(0, 10), vx: rand(-8, 2), vy: rand(4, 10), life: rand(2, 4), c: pick(['#f7c6d4', '#f2a9c0']), type: 'petal' });
         OKSound.pluck(8);
+        break;
+      case 'poster': shake.poster = 0.4; OKSound.pop(); break;
+      case 'denshoku': lightsMode++; OKSound.blip(); break;
+      case 'shida':
+        shake.shida = 0.8; OKSound.pluck(4);
+        for (let i = 0; i < 3; i++) particles.push({ x: d.x + rand(2, 12), y: d.y + rand(2, 8), vx: rand(-6, 6), vy: rand(2, 6), life: rand(1, 1.8), c: '#5a9a46', type: 'petal' });
+        break;
+      case 'coffee':
+        OKSound.pluck(9);
+        for (let i = 0; i < 6; i++) particles.push({ x: d.x + rand(2, 7), y: d.y + 8, vx: rand(-2, 2), vy: -rand(6, 12), life: rand(1, 1.8), c: 'rgba(255,255,255,0.75)', type: 'steam' });
+        break;
+      case 'cakestand':
+        OKSound.pluck(10);
+        spawnHearts(d.x + 3, d.y - 2, 1);
         break;
       case 'radio': radioOn = !radioOn; conf.radio_on = radioOn; send('conf', JSON.stringify({ radio_on: radioOn })); OKSound.blip(); break;
       case 'tanuki':
@@ -1667,17 +2151,8 @@
     const bob = chef.state === 'idle' ? Math.round(Math.sin(time * 1.6) * 0.6) : 0;
     const y = 76 + squash + bob;
     const shape = onigiriShape(x, y, w, h - squash, { seed: 11 });
-    // hachimaki headband with a red rising sun
-    const band = y + 8;
-    const hw = shape.rows[8] || 8;
-    const golden = has('kin_hachimaki'); // 25 specials collected
-    const cloth = golden ? C.gold : '#ffffff';
-    R(shape.cx - hw - 1, band, hw * 2 + 3, 3, cloth);
-    R(shape.cx - hw - 1, band + 2, hw * 2 + 3, 1, golden ? C.goldDk : '#e3dccd');
-    R(shape.cx - 1, band, 3, 3, C.shu);
-    R(shape.cx + hw + 1, band + 1, 3, 1, cloth); R(shape.cx + hw + 2, band + 2, 2, 2, cloth);
-    if (golden && Math.floor(time * 2) % 5 === 0) P(shape.cx - hw + 1, band, '#fff6cc');
-    if ((onigiri.level || 0) >= 20) { P(shape.cx - 5, band + 1, C.gold); P(shape.cx + 5, band + 1, C.gold); }
+    const outfit = S.outfit || 'hachimaki';
+    drawOutfitBack(outfit, shape, y);
     face(shape.cx, y + 14, 5, {
       blink: chef.blink < 0.12,
       look: chef.look,
@@ -1690,7 +2165,118 @@
       ellipse(shape.cx + 6 - p, 102, 2, 1, C.rice);
       drawDishMini(chef.dish, shape.cx - 2, 97 + p);
     }
+    drawOutfitFront(outfit, shape, y);
     regions.push({ x, y: y - 1, w, h: 28, label: `<b>大将</b> Taishō, the head chef\n${chef.dish && chef.state === 'make' ? `Making ${esc(chef.dish.name)}…` : 'Tap to make something from the menu for the tray'}\n${menuSummary()}`, click: chefClick });
+  }
+
+  // 衣装: what the chef wears. The back part goes on before the face, the front
+  // part (a helmet's glass, an apron over the hands) after it.
+  function drawOutfitBack(outfit, shape, y) {
+    const cx = shape.cx;
+    const band = y + 8;
+    const hw = shape.rows[8] || 8;
+    const bandAt = (cloth, under, mark) => {
+      R(cx - hw - 1, band, hw * 2 + 3, 3, cloth);
+      R(cx - hw - 1, band + 2, hw * 2 + 3, 1, under);
+      if (mark) R(cx - 1, band, 3, 3, mark);
+    };
+    if (outfit === 'hachimaki') {
+      // hachimaki headband with a red rising sun (golden once 25 specials are collected)
+      const golden = has('kin_hachimaki');
+      const cloth = golden ? C.gold : '#ffffff';
+      bandAt(cloth, golden ? C.goldDk : '#e3dccd', C.shu);
+      R(cx + hw + 1, band + 1, 3, 1, cloth); R(cx + hw + 2, band + 2, 2, 2, cloth);
+      if (golden && Math.floor(time * 2) % 5 === 0) P(cx - hw + 1, band, '#fff6cc');
+      if ((onigiri.level || 0) >= 20) { P(cx - 5, band + 1, C.gold); P(cx + 5, band + 1, C.gold); }
+    } else if (outfit === 'barista') {
+      // flat cap, peak to the front
+      ellipse(cx, y + 5, 6, 3, '#6b4a2e');
+      R(cx - 6, y + 5, 13, 2, '#6b4a2e');
+      R(cx - 3, y + 7, 11, 1, '#4e3420');
+      P(cx - 2, y + 3, '#8a6440'); P(cx, y + 2, '#8a6440');
+    } else if (outfit === 'toque' || outfit === 'ryoricho') {
+      const tall = outfit === 'ryoricho' ? 13 : 9;
+      R(cx - 5, y + 4 - tall, 11, tall + 2, '#ffffff');
+      for (let k = -1; k <= 1; k++) ellipse(cx + k * 4, y + 3 - tall, 3, 3, '#ffffff');
+      R(cx - 4, y + 3 - tall, 1, tall, '#ebe5da'); R(cx + 2, y + 3 - tall, 1, tall, '#ebe5da');
+      R(cx - 5, y + 5, 11, 2, outfit === 'ryoricho' ? C.gold : '#e6dccb');
+      if (outfit === 'ryoricho') { P(cx, y + 5, '#fff6cc'); if (Math.floor(time * 2) % 6 === 0) P(cx - 3, y - tall, '#fff6cc'); }
+      else { P(cx + 3, y - 4, '#f3ecd8'); P(cx - 2, y - 1, '#f3ecd8'); }
+    } else if (outfit === 'happi') {
+      // a twisted indigo and white headband, knot at the side
+      for (let i = 0; i < hw * 2 + 3; i++) {
+        R(cx - hw - 1 + i, band, 1, 2, i % 3 ? '#2f4a8a' : '#ffffff');
+        P(cx - hw - 1 + i, band + 2, '#22386a');
+      }
+      R(cx + hw + 1, band - 1, 3, 3, '#2f4a8a'); P(cx + hw + 2, band, '#ffffff');
+    } else if (outfit === 'itamae' || outfit === 'bandana') {
+      // a cloth cap pulled over the top: white for the sushi chef, a dotted green bandana for the market
+      const cloth = outfit === 'itamae' ? '#ffffff' : '#4f8a4a';
+      for (let r = 0; r < 7; r++) R(cx - shape.rows[r] - 1, y + r - 1, shape.rows[r] * 2 + 3, 1, cloth);
+      R(cx - (shape.rows[6] || 7) - 1, y + 6, (shape.rows[6] || 7) * 2 + 3, 1, outfit === 'itamae' ? '#e3dccd' : '#3a6a37');
+      if (outfit === 'itamae') { R(cx - 4, y + 2, 9, 1, '#ebe5da'); }
+      else {
+        for (const [dx, dy] of [[-3, 1], [2, 0], [0, 3], [-5, 4], [4, 4]]) P(cx + dx, y + dy, '#ffffff');
+        R(cx + (shape.rows[5] || 6) + 1, y + 4, 2, 1, '#4f8a4a'); R(cx + (shape.rows[5] || 6) + 2, y + 5, 2, 2, '#4f8a4a');
+      }
+    } else if (outfit === 'beret') {
+      ellipse(cx + 1, y + 2, 7, 2, '#c8412f');
+      R(cx - 5, y + 3, 12, 1, '#9a2f22');
+      R(cx + 1, y - 2, 1, 2, '#9a2f22');
+      P(cx - 3, y + 1, '#e0604b');
+    } else if (outfit === 'santa') {
+      // a red cone that flops to one side, white trim and a bouncing bobble
+      for (let r = 0; r < 9; r++) R(cx - Math.round(r * 0.8) + Math.round((8 - r) * 0.4), y - 5 + r, Math.round(r * 1.6) + 1, 1, '#d23a2f');
+      R(cx - 7, y + 3, 15, 2, '#ffffff');
+      R(cx - 7, y + 4, 15, 1, '#e6e1d8');
+      const bob = Math.round(Math.sin(time * 3) * 0.6);
+      ellipse(cx + 5, y - 5 + bob, 1, 1, '#ffffff');
+    } else if (outfit === 'muffler') {
+      // earmuffs on a band over the top
+      R(cx - 2, y + 1, 5, 1, '#8a8a96');
+      const ey = y + 11;
+      const ex = shape.rows[11] || 9;
+      ellipse(cx - ex - 1, ey, 2, 3, '#f2a9c0'); ellipse(cx + ex + 1, ey, 2, 3, '#f2a9c0');
+      P(cx - ex - 2, ey - 1, '#fbd8e4'); P(cx + ex, ey - 1, '#fbd8e4');
+      line(cx - 2, y + 1, cx - ex - 1, ey - 3, '#8a8a96'); line(cx + 2, y + 1, cx + ex + 1, ey - 3, '#8a8a96');
+    }
+  }
+  function drawOutfitFront(outfit, shape, y) {
+    const cx = shape.cx;
+    if (outfit === 'barista') {
+      // brown apron with a little pocket
+      const hw = Math.min(6, (shape.rows[22] || 10) - 3);
+      R(cx - hw, y + 21, hw * 2 + 1, 7, '#7a4a2a');
+      R(cx - hw, y + 21, hw * 2 + 1, 1, '#94603a');
+      R(cx - 2, y + 24, 5, 2, '#62391f');
+      line(cx - hw, y + 21, cx - hw - 2, y + 17, '#7a4a2a'); line(cx + hw, y + 21, cx + hw + 2, y + 17, '#7a4a2a');
+    } else if (outfit === 'happi') {
+      // the coat's collar down the front
+      const hw = (shape.rows[24] || 11) - 1;
+      R(cx - hw, y + 22, hw * 2 + 1, 6, '#2f4a8a');
+      line(cx - 3, y + 22, cx - 1, y + 27, '#ffffff'); line(cx + 3, y + 22, cx + 1, y + 27, '#ffffff');
+      for (let i = -hw; i <= hw; i += 4) P(cx + i, y + 26, '#ffffff');
+    } else if (outfit === 'muffler') {
+      // a striped scarf with a hanging end
+      const hw = (shape.rows[20] || 11) + 1;
+      for (let i = -hw; i <= hw; i++) R(cx + i, y + 19, 1, 3, Math.floor((i + hw) / 3) % 2 ? '#c8412f' : '#fbf7ee');
+      for (let j = 0; j < 6; j++) R(cx + hw - 4, y + 22 + j, 3, 1, Math.floor(j / 2) % 2 ? '#fbf7ee' : '#c8412f');
+    } else if (outfit === 'uchufuku') {
+      // a round glass helmet with a ring at the neck
+      const r = 16;
+      const hy = y + 13;
+      const a = gRef.globalAlpha;
+      gRef.globalAlpha = a * 0.22;
+      ellipse(cx, hy, r, r, '#cfe6ff');
+      gRef.globalAlpha = a;
+      for (let dy = -r; dy <= r; dy++) {
+        const hwr = Math.round(r * Math.sqrt(Math.max(0, 1 - (dy / (r + 0.5)) ** 2)));
+        P(cx - hwr, hy + dy, '#dfe8f0'); P(cx + hwr, hy + dy, '#dfe8f0');
+      }
+      R(cx - 6, hy - r, 13, 1, '#dfe8f0');
+      R(cx - 9, hy + r - 1, 19, 2, '#8792a2');
+      P(cx - 8, hy - 9, '#ffffff'); P(cx - 9, hy - 7, '#ffffff'); P(cx - 9, hy - 6, '#ffffff');
+    }
   }
 
   const CHEF_LINES = [
@@ -3641,7 +4227,16 @@
   }
 
   // -------------------------------------------------------------- tables
-  const TABLES = [[40, 56], [118, 56], [198, 36]];
+  const TABLES = [[40, 56], [118, 56], [198, seats.length >= 6 ? 50 : 36]];
+  // after buying (or storing) the shared table: add or take away a seat, and
+  // move the empty ones into place (a seated guest keeps their spot until they leave)
+  function refreshSeats() {
+    const xs = seatLayout(seatTotal());
+    while (seats.length < xs.length) seats.push({ x: xs[seats.length], guest: null });
+    for (let i = seats.length - 1; i >= xs.length; i--) if (!seats[i].guest) seats.splice(i, 1);
+    seats.forEach((st, i) => { if (!st.guest && xs[i] != null) st.x = xs[i]; });
+    TABLES[2][1] = seats.length >= 6 ? 50 : 36;
+  }
   // With two place settings the candle sits between them; with one, at the
   // far end from it; with none, in the middle.
   function candleX(i) {
@@ -3653,12 +4248,7 @@
   }
   function drawTables() {
     TABLES.forEach(([tx, tw], i) => {
-      R(tx, 146, tw, 4, C.woodHi);
-      R(tx, 146, tw, 1, C.woodTop);
-      R(tx, 150, tw, 3, C.wood);
-      R(tx + 3, 153, 3, 5, C.woodDk);
-      R(tx + tw - 6, 153, 3, 5, C.woodDk);
-      R(tx + 2, 158, tw - 4, 1, C.tatamiDk);
+      drawStyledTable(tx, tw, i);
       // a little candle on each table (tap it to light or snuff)
       const l = lamps['t' + i];
       const cx = candleX(i);
@@ -3669,11 +4259,12 @@
       flame(cx, 139, 4, l);
       regions.push({ x: cx - 3, y: 134, w: 7, h: 12, label: lampTip(l, '<b>蝋燭</b> Candle'), click: () => toggleLamp('t' + i, cx, 138) });
     });
+    const cushion = cushionColor();
     for (const s of seats) {
       if (!s.guest) {
         // empty seat: a zabuton cushion peeking out
-        R(s.x - 6, 144, 13, 2, theme);
-        R(s.x - 6, 144, 13, 1, shade(theme, 0.2));
+        R(s.x - 6, 144, 13, 2, cushion);
+        R(s.x - 6, 144, 13, 1, shade(cushion, 0.2));
       }
     }
   }
@@ -5310,10 +5901,14 @@
     if (pets.length || animals.length) ordered.push({ head: ['ペット', 'Pets', 'Friends who move in · hover one to see its perk'] }, ...pets, ...animals);
     ordered.push({ colors: true });
     ordered.push({ head: ['飾り', 'Decor', 'Little touches for your restaurant'] }, ...decor);
+    ordered.push({ interior: true }, { tints: true }, { outfits: true });
     if (rewards.length) ordered.push({ head: ['記録', 'Specials rewards', 'Earned by collecting specials in your Onigiri Specials Book'] }, ...rewards);
     for (const item of ordered) {
       if (item.head) { heading(...item.head); continue; }
       if (item.colors) { renderColorShop(grid, heading); continue; }
+      if (item.interior) { renderInterior(grid, heading); continue; }
+      if (item.outfits) { renderOutfits(grid, heading); continue; }
+      if (item.tints) { renderTints(grid, heading); continue; }
       const owned = S.owned.includes(item.id);
       if (item.kind === 'reward' && !owned) {
         // progress towards it, no price
@@ -5352,7 +5947,7 @@
         const b = document.createElement('button');
         b.className = 'ok-owned';
         b.textContent = shown ? 'Hide' : 'Show';
-        b.onclick = () => send('toggle', item.id, (snap) => { if (snap) S = Object.assign(S, snap); syncResidents(); renderDecor(); });
+        b.onclick = () => send('toggle', item.id, (snap) => { if (snap) S = Object.assign(S, snap); syncResidents(); refreshSeats(); renderDecor(); });
         foot.appendChild(b);
       } else if (locked) {
         foot.innerHTML = `<span class="ok-price">${MON_SVG}${item.price}</span><span class="ok-lock">Lv ${item.level}</span>`;
@@ -5370,6 +5965,7 @@
             renderHeader();
             OKSound.fanfare();
             spawnHearts(160, 90, 3);
+            if (item.id === 'aiseki') { refreshSeats(); say(['相席どうぞ!', 'One more seat at the long table!']); }
             if (isCompanion(item)) {
               syncResidents();
               const a = residents.find((x) => x.id === item.id);
@@ -5432,6 +6028,199 @@
       }
       grid.appendChild(row);
     }
+  }
+
+  // ------------------------------------------------- interior and outfits
+  // What you own in Onigiri decides what's free (sent with the page, and
+  // refreshed by every room/outfit answer, since you may buy one in Onigiri meanwhile).
+  let onigiriOwned = Array.isArray(onigiri.owned) ? onigiri.owned : ['default'];
+  const OUTFITS = INIT.outfits || [];
+  const styleById = (id) => ROOM_STYLES.find((st) => st.id === id);
+  const styleFree = (st) => st.id === 'washoku' || (st.onigiri || []).some((r) => onigiriOwned.includes(r));
+  const styleHave = (st) => styleFree(st) || (S.roomStyles || []).includes(st.id);
+  const outfitFree = (o) => !o.price || (o.onigiri || []).some((r) => onigiriOwned.includes(r));
+  const outfitHave = (o) => outfitFree(o) || (S.outfits || []).includes(o.id);
+  // a slice of the room in one style: wall, wainscot, floor and a table
+  function stylePreview(id) {
+    const full = document.createElement('canvas');
+    full.width = W;
+    full.height = H;
+    const prev = gRef;
+    gRef = full.getContext('2d');
+    try {
+      ROOM_ART[id].walls();
+      ROOM_ART[id].floor();
+      ROOM_ART[id].table(18, 44, 1);
+      const cu = ROOM_ART[id].cushion();
+      R(24, 144, 13, 2, cu); R(24, 144, 13, 1, shade(cu, 0.2));
+    } finally {
+      gRef = prev;
+    }
+    const out = document.createElement('canvas');
+    out.width = 80;
+    out.height = 60;
+    const o = out.getContext('2d');
+    o.imageSmoothingEnabled = false;
+    o.drawImage(full, 0, 100, 80, 60, 0, 0, 80, 60);
+    return out;
+  }
+  function afterRoomAnswer(r, bought) {
+    if (!r) return;
+    if (r.state) S = Object.assign(S, r.state);
+    if (Array.isArray(r.owned)) onigiriOwned = r.owned;
+    if (r.ok) {
+      paintBackground();
+      if (bought) { dispMon = S.mon - coins.reduce((a, cn) => a + (cn.done ? 0 : cn.amount), 0); renderHeader(); OKSound.fanfare(); spawnHearts(160, 120, 3); }
+      else OKSound.pluck(6);
+    }
+    toast(r.msg);
+    if (!$('ok-decor').hidden) renderDecor();
+  }
+  function setRoom(part, style) { send('room', JSON.stringify({ part, style }), (r) => afterRoomAnswer(r, false)); }
+  function buyRoom(style) {
+    send('roombuy', style, (r) => {
+      if (r && r.ok) {
+        if (r.state) S = Object.assign(S, r.state); // (the new purse, before the room changes)
+        send('room', JSON.stringify({ part: 'all', style }), (r2) => { if (r2) r2.msg = r.msg; afterRoomAnswer(r2, true); });
+      } else afterRoomAnswer(r, false);
+    });
+  }
+  function renderInterior(grid, heading) {
+    heading('内装', 'Interior', 'Free with your Onigiri restaurants · or unlock sooner');
+    const matched = styleById(styleForRestaurant(onigiri.themeId || 'default')) || ROOM_STYLES[0];
+    const matching = ROOM_PARTS.every((pt) => !(S.room || {})[pt]);
+    const bar = document.createElement('div');
+    bar.className = 'ok-room-match';
+    bar.innerHTML = matching
+      ? `<span>✓ Matching your Onigiri restaurant: <b>${matched.jp}</b> ${esc(matched.name)}</span>`
+      : `<span>Mixing your own room</span><button type="button">Match my Onigiri restaurant (${matched.jp} ${esc(matched.name)})</button>`;
+    const mb = bar.querySelector('button');
+    if (mb) mb.onclick = () => setRoom('all', '');
+    grid.appendChild(bar);
+    for (const st of ROOM_STYLES) {
+      if (!ROOM_ART[st.id]) continue;
+      const have = styleHave(st);
+      const card = document.createElement('div');
+      card.className = 'ok-item ok-room' + (have ? '' : S.mon < st.price ? ' locked' : ' ok-room-new');
+      card.dataset.style = st.id;
+      card.appendChild(stylePreview(st.id));
+      const using = ROOM_PARTS.filter((pt) => roomPart(pt) === st.id);
+      card.insertAdjacentHTML('beforeend', `<div><div class="ok-item-name"><span class="jp">${st.jp}</span><span>${esc(st.name)}</span></div>` +
+        `<p>${esc(st.desc)}</p><p class="ok-room-from">${st.id === 'washoku' ? 'Free for everyone' : `${styleFree(st) ? '✓ Free with' : 'Free with'} ${esc(st.from)} in Onigiri`}</p></div>`);
+      const foot = document.createElement('div');
+      foot.className = 'ok-item-foot ok-room-foot';
+      if (have) {
+        const all = document.createElement('button');
+        all.textContent = using.length === 3 ? '✓ All' : 'All';
+        all.title = 'Use it for the whole room';
+        all.className = using.length === 3 ? 'ok-owned' : '';
+        all.onclick = () => setRoom('all', st.id);
+        foot.appendChild(all);
+        for (const pt of ROOM_PARTS) {
+          const b = document.createElement('button');
+          b.className = 'ok-room-part' + (using.includes(pt) ? ' on' : '');
+          b.textContent = (using.includes(pt) ? '✓ ' : '') + pt[0].toUpperCase() + pt.slice(1);
+          b.setAttribute('aria-pressed', String(using.includes(pt)));
+          b.onclick = () => setRoom(pt, st.id);
+          foot.appendChild(b);
+        }
+      } else {
+        foot.innerHTML = `<span class="ok-price">${MON_SVG}${st.price}</span>`;
+        const b = document.createElement('button');
+        b.textContent = '購入 Buy';
+        b.disabled = S.mon < st.price;
+        b.onclick = () => buyRoom(st.id);
+        foot.appendChild(b);
+      }
+      card.appendChild(foot);
+      grid.appendChild(card);
+    }
+  }
+  // 色: recolour the walls, floor, tables or cushions of whatever style is on
+  function setTint(part, tint) {
+    const owned = !tint || tint === 'onigiri' || (S.tints || []).includes(tint);
+    send('tint', JSON.stringify({ part, tint }), (r) => afterRoomAnswer(r, !owned));
+  }
+  function renderTints(grid, heading) {
+    heading('色', 'Colours', `Tint any part of the room · ${TINT_PRICE} mon unlocks a colour everywhere`);
+    const box = document.createElement('div');
+    box.className = 'ok-tints';
+    const names = { walls: 'Walls', floor: 'Floor', tables: 'Tables', cushions: 'Cushions' };
+    for (const part of ['walls', 'floor', 'tables', 'cushions']) {
+      const now = (S.roomTint || {})[part] || '';
+      const row = document.createElement('div');
+      row.className = 'ok-tint-row';
+      row.dataset.part = part;
+      row.innerHTML = `<span class="ok-tint-part">${names[part]}</span>`;
+      const opts = [{ id: '', name: "Style's own", hex: null }];
+      if (part === 'cushions') opts.push({ id: 'onigiri', name: 'Your Onigiri colour', hex: theme });
+      for (const t of TINTS) opts.push(t);
+      for (const o of opts) {
+        const owned = !o.id || o.id === 'onigiri' || (S.tints || []).includes(o.id);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ok-tint' + (now === o.id ? ' on' : '') + (owned ? '' : ' ok-tint-new');
+        b.dataset.tint = o.id || 'none';
+        b.style.background = o.hex || 'repeating-linear-gradient(45deg,#d8cbb4 0 3px,#efe6d6 3px 6px)';
+        b.title = (o.jp ? `${o.jp} ` : '') + o.name + (owned ? '' : ` · ${TINT_PRICE} mon`);
+        b.setAttribute('aria-label', `${names[part]}: ${o.name}`);
+        b.setAttribute('aria-pressed', String(now === o.id));
+        if (!owned) b.innerHTML = '<i>+</i>';
+        b.disabled = !owned && S.mon < TINT_PRICE;
+        b.onclick = () => { if (now !== o.id) setTint(part, o.id); };
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+    }
+    grid.appendChild(box);
+  }
+  function renderOutfits(grid, heading) {
+    heading('衣装', 'Chef outfits', 'One at a time · some free with your Onigiri restaurants');
+    const row = document.createElement('div');
+    row.className = 'ok-color-grid';
+    const wearing = S.outfit || 'hachimaki';
+    for (const o of OUTFITS) {
+      const have = outfitHave(o);
+      const b = document.createElement('button');
+      b.className = 'ok-color ok-outfit' + (wearing === o.id ? ' on' : '') + (have ? ' owned' : '');
+      b.dataset.outfit = o.id;
+      const cv = document.createElement('canvas');
+      cv.width = 34;
+      cv.height = 46;
+      const prev = gRef;
+      gRef = cv.getContext('2d');
+      try {
+        const shape = onigiriShape(4, 14, 25, 30, { seed: 11 });
+        drawOutfitBack(o.id, shape, 14);
+        face(shape.cx, 28, 5, {});
+        drawOutfitFront(o.id, shape, 14);
+      } finally {
+        gRef = prev;
+      }
+      b.appendChild(cv);
+      const label = wearing === o.id ? '✓ Wearing' : have ? (o.price && outfitFree(o) ? 'Free' : 'Owned') : `${MON_SVG}${o.price}`;
+      b.title = o.desc + (o.from ? ` Free with ${o.from} in Onigiri.` : '');
+      b.insertAdjacentHTML('beforeend', `<span>${o.jp} ${esc(o.name)}</span><small>${label}</small>`);
+      b.disabled = !have && S.mon < o.price;
+      b.onclick = () => {
+        if (wearing === o.id) return;
+        send('outfit', o.id, (r) => {
+          if (!r) return;
+          if (r.state) S = Object.assign(S, r.state);
+          if (Array.isArray(r.owned)) onigiriOwned = r.owned;
+          if (r.ok) {
+            if (!have) { dispMon = S.mon - coins.reduce((a, cn) => a + (cn.done ? 0 : cn.amount), 0); renderHeader(); OKSound.fanfare(); }
+            else OKSound.pluck(5);
+            chef.blink = 0.2;
+            spawnHearts(120, 70, 2);
+          }
+          toast(r.msg);
+          if (!$('ok-decor').hidden) renderDecor();
+        });
+      };
+      row.appendChild(b);
+    }
+    grid.appendChild(row);
   }
 
   function setPetColor(kind, id) {
@@ -6007,7 +6796,7 @@
   // Onigiri's restaurant levelled up since you were last here: the chef cheers.
   function levelUpCheer(lu) {
     const seatsThen = clamp(2 + Math.floor(lu.from / 5), 2, 5);
-    const newSeat = seatCount > seatsThen;
+    const newSeat = clamp(2 + Math.floor(lu.to / 5), 2, 5) > seatsThen;
     OKSound.fanfare();
     chef.lineT = 12;
     say(['おめでとう!', `Your restaurant reached level ${lu.to}!${newSeat ? ' A new seat opened up.' : ''}`]);
@@ -6092,7 +6881,7 @@
   // dev preview only: draw sprites onto a test canvas
   if (window.OK_DEBUG_HOOKS) {
     window.OKD = {
-      tama, getPet: () => pet, birdOuting, residents, bedtime, seats, MENU_DISHES, drawDish, drawDishMini, makeDish, openOshinagaki, specialTag, dharmaText, checkGift, setBonusModal, feedbackModal, serveAll,
+      tama, getPet: () => pet, birdOuting, residents, bedtime, seats, TABLES, roomPart, setRoom, getOutfit: () => S.outfit || 'hachimaki', MENU_DISHES, drawDish, drawDishMini, makeDish, openOshinagaki, specialTag, dharmaText, checkGift, setBonusModal, feedbackModal, serveAll,
       hitAt(x, y) { render(); const r = hit({ x, y }); return r && r.label; },
       pickGift() { if (floorGifts[0]) collectGift(floorGifts[0]); },
       step(n) { for (let i = 0; i < n; i++) update(1 / 30); },

@@ -134,6 +134,7 @@ def read_progress() -> Dict[str, Any]:
         "xpNext": _xp_for_next(0),
         "themeColor": DEFAULT_THEME_COLOR,
         "themeId": "default",
+        "owned": ["default"],  # restaurants you own in Onigiri (their room styles are free in the kitchen)
     }
     pkg = find_onigiri_package()
     if not pkg:
@@ -159,6 +160,11 @@ def read_progress() -> Dict[str, Any]:
     if not name or name == "Restaurant Level":
         name = "Onigiri Kitchen"
     theme_id = str(data.get("current_theme_id") or "default")
+    if not re.fullmatch(r"[a-z0-9_]{1,40}", theme_id):
+        theme_id = "default"
+    owned = data.get("owned_items")
+    owned = [str(i) for i in owned if isinstance(i, str) and re.fullmatch(r"[a-z0-9_]{1,40}", i)] if isinstance(owned, list) else []
+    result["owned"] = list(dict.fromkeys(["default", theme_id] + owned))[:60]
     result.update(
         name=name,
         level=level,

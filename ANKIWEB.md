@@ -25,6 +25,7 @@ You study, guests arrive. You take a break, you get to enjoy them.
 
 ### Features
 - **A living pixel restaurant.** Click Onigiri's restaurant widget to open it. Lanterns, a noren curtain in your theme colour, and a window onto Mt. Fuji that follows your real clock and the seasons. At bedtime, draw the curtains and slide the door shut.
+- **Make it yours.** Ten interior styles (café, pâtisserie, tea house, space station and more) that match your Onigiri restaurant, colours for the walls, floor, tables and cushions, and eleven chef outfits. Anything that goes with a restaurant you own in Onigiri is free.
 - **Guests come from studying.** Every 10 reviews in a deck brings a guest from that deck, and each deck has its own look. Getting a leech right sends a grumpy sour-plum guest who cheers up once fed.
 - **Your Onigiri Specials are on the menu:** guests order dishes from your Specials Book, so the menu grows with every Daily Special you finish, and golden guests order today's special. Rarer specials tip more (and once you've finished today's special in Onigiri, golden guests tip extra, the chef cheers and the 本日 tag gets a 済 seal), collecting them earns rewards for your restaurant (including a お品書き menu board), the chef announces each new dish, and he cheers when your Onigiri restaurant levels up.
 - **A daily goal party:** reach your daily card goal (100 by default, change it in settings) and your restaurant throws a little fireworks party the next time you visit.
@@ -48,6 +49,8 @@ You study, guests arrive. You take a break, you get to enjoy them.
 - **Matches your Onigiri theme:** your colours, font and dark mode, or light by day and dark at night by your clock.
 
 ![Night and festival](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/night.png)
+
+![Make it yours](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/styles.png)
 
 ### How to open it
 Click the restaurant picture on Onigiri's main screen (Shift-click keeps Onigiri's normal view), click the shop-front icon next to Onigiri's buttons, click the dango timer in the corner, or use **Tools → Onigiri Kitchen** (Ctrl+Shift+K, or Cmd+Shift+K on a Mac).

@@ -100,6 +100,37 @@ async function main() {
   }
   await page.close();
 
+  // 1b. room styles, colours, outfits and the new decor
+  page = await open(`${base}/anki_order.html?hour=21&night=1&noanim=1&mon=99999&level=24&theme=coffee_co&owned=aiseki,poster,denshoku,shida,coffee,cakestand`, 'interior');
+  await page.waitForTimeout(1200);
+  check(await page.evaluate(() => window.OKD.roomPart('walls')) === 'kissa', 'interior: Coffee & Co. in Onigiri did not give the café walls');
+  check(await page.evaluate(() => window.OKD.seats.length) === 6, 'interior: the shared table did not give a sixth seat');
+  await page.click('#ok-b-decor');
+  await page.waitForTimeout(300);
+  for (const id of await page.evaluate(() => [...document.querySelectorAll('.ok-room')].map((c) => c.dataset.style))) {
+    await page.evaluate((st) => {
+      const card = document.querySelector(`.ok-room[data-style=${st}]`);
+      card.querySelector('.ok-room-foot button').click();
+    }, id);
+    await page.waitForTimeout(120);
+    await page.evaluate((st) => document.querySelector(`.ok-room[data-style=${st}] .ok-room-foot button`).click(), id);
+    await page.waitForTimeout(120);
+    check(await page.evaluate(() => ['walls', 'floor', 'tables'].map(window.OKD.roomPart).join()) === [id, id, id].join(), `interior: "All" did not put on ${id}`);
+  }
+  for (const part of ['walls', 'floor', 'tables', 'cushions']) {
+    await page.click(`.ok-tint-row[data-part=${part}] .ok-tint[data-tint=fuji]`);
+    await page.waitForTimeout(120);
+  }
+  check(await page.evaluate(() => Object.values(window.OK_INIT.state.roomTint).every((t) => t === 'fuji')), 'interior: the colours did not stick');
+  for (const id of await page.evaluate(() => [...document.querySelectorAll('.ok-outfit')].map((b) => b.dataset.outfit))) {
+    await page.click(`.ok-outfit[data-outfit=${id}]`);
+    await page.waitForTimeout(120);
+    check(await page.evaluate(() => window.OKD.getOutfit()) === id, `interior: could not wear ${id}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await page.close();
+
   // 2. the starter chooser on a first visit
   page = await open(`${base}/anki_order.html?hour=10&fresh=1&noanim=1`, 'chooser');
   await page.waitForTimeout(1500);

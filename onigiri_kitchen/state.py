@@ -51,6 +51,18 @@ CATALOG: List[Dict[str, Any]] = [
     {"id": "tanuki", "name": "Tanuki statue", "jp": "信楽狸", "level": 20, "price": 120,
      "desc": "A Shigaraki tanuki for good fortune. Golden guests tip double."},
     # "puffle": only sold once you have a puffle (part of the puffle extras).
+    {"id": "poster", "name": "Retro poster", "jp": "ポスター", "level": 3, "price": 60,
+     "desc": "An old Shōwa-era poster for onigiri, by the door."},
+    {"id": "denshoku", "name": "Fairy lights", "jp": "電飾", "level": 5, "price": 75,
+     "desc": "A string of little bulbs along the wall. They twinkle after dark; tap to change their colours."},
+    {"id": "shida", "name": "Potted fern", "jp": "シダ", "level": 7, "price": 55,
+     "desc": "A leafy fern at the end of the counter."},
+    {"id": "coffee", "name": "Coffee machine", "jp": "珈琲機", "level": 9, "price": 85,
+     "desc": "A little espresso machine by the chef. Tap for a fresh cup."},
+    {"id": "cakestand", "name": "Cake stand", "jp": "ケーキスタンド", "level": 11, "price": 95,
+     "desc": "A glass dome over today's cake, at the end of the counter."},
+    {"id": "aiseki", "name": "Shared table", "jp": "相席", "level": 10, "price": 1500,
+     "desc": "The third table grows longer: one more seat, so one more guest can eat at a time."},
     {"id": "kamakura", "name": "Igloo lamp", "jp": "かまくら", "level": 0, "price": 40, "puffle": True,
      "desc": "A little kamakura snow hut for the counter, igloo style. A candle glows inside after dark."},
 ]
@@ -165,6 +177,99 @@ def earned_rewards(book: List[Dict[str, Any]]) -> List[str]:
     return out
 
 
+# Room styles (内装): walls, floor and tables you can mix and match. Each one
+# matches some of Onigiri's restaurants: if you own one of those in Onigiri,
+# the style is free here; otherwise it can be bought with mon to get it sooner.
+# The kitchen follows the restaurant you have equipped in Onigiri unless you
+# pick a part yourself. 食堂 is the original look, free for everyone.
+ROOM_STYLES: List[Dict[str, Any]] = [
+    {"id": "washoku", "from": "Free for everyone", "name": "Japanese diner", "jp": "食堂", "price": 0,
+     "onigiri": ["default", "restaurant_evo_i", "restaurant_evo_ii", "restaurant_evo_iii", "restaurant_evo_iv", "prev_onigiri_heaven"],
+     "desc": "Wooden walls, an earth floor and tatami. Where it all began."},
+    {"id": "chaya", "from": "Focus Dango, Motivated Mochi or Matcha Delights", "name": "Tea house", "jp": "茶屋", "price": 600,
+     "onigiri": ["focus_dango", "motivated_mochi", "macha_delights"],
+     "desc": "Shoji walls, a stone floor and low dark tables."},
+    {"id": "kissa", "from": "Coffee & Co. or Santa's Coffee", "name": "Café", "jp": "喫茶", "price": 800,
+     "onigiri": ["coffee_co", "santas_coffee"],
+     "desc": "Brick and cream walls, herringbone planks and round café tables."},
+    {"id": "patisserie", "from": "Macaron Maison or Bakery Heaven", "name": "Pâtisserie", "jp": "洋菓子店", "price": 900,
+     "onigiri": ["macaron_maison", "bakery_heaven"],
+     "desc": "Pastel striped wallpaper, checker tiles and marble tables."},
+    {"id": "boba", "from": "Awesome Boba or Shiny Awesome Boba", "name": "Boba bar", "jp": "タピオカ", "price": 1000,
+     "onigiri": ["awesome_boba", "awesome_shiny_boba"],
+     "desc": "Candy-pastel walls, a terrazzo floor and bright tables."},
+    {"id": "ichiba", "from": "Grocery Store", "name": "Market", "jp": "市場", "price": 800,
+     "onigiri": ["grocery_store"],
+     "desc": "Crate shelves on the walls, a concrete floor and wooden trestles."},
+    {"id": "shunsetsu", "from": "Lunar New Year Feast", "name": "New Year festival", "jp": "春節", "price": 1200,
+     "onigiri": ["lunar_new_year"],
+     "desc": "Red and gold walls and red lacquer tables."},
+    {"id": "teien", "from": "Garden Palace or Legendary Restaurant", "name": "Garden palace", "jp": "庭園", "price": 2500,
+     "onigiri": ["restaurant_evo_garden", "restaurant_evo_legendary"],
+     "desc": "Green lattice walls and a stepping-stone floor."},
+    {"id": "tenku", "from": "Heaven or Paradise Restaurant", "name": "Sky hall", "jp": "天空", "price": 3500,
+     "onigiri": ["restaurant_evo_heaven", "restaurant_evo_paradise"],
+     "desc": "Cloud-white walls with gold trim and a pale marble floor."},
+    {"id": "uchu", "from": "Astronigiri", "name": "Space station", "jp": "宇宙", "price": 5000,
+     "onigiri": ["astronigiri"],
+     "desc": "Steel panels with portholes and a grid floor."},
+]
+ROOM_STYLES_BY_ID = {r["id"]: r for r in ROOM_STYLES}
+STYLE_FOR_RESTAURANT = {rid: r["id"] for r in ROOM_STYLES for rid in r["onigiri"]}
+ROOM_PARTS = ("walls", "floor", "tables")
+
+
+def style_for_restaurant(restaurant_id: str) -> str:
+    """The room style that matches an Onigiri restaurant (食堂 for one we don't know)."""
+    return STYLE_FOR_RESTAURANT.get(str(restaurant_id or ""), "washoku")
+
+
+# Chef outfits (衣装): worn one at a time. One that goes with an Onigiri
+# restaurant is free when you own that restaurant, like the room styles.
+OUTFITS: List[Dict[str, Any]] = [
+    {"id": "hachimaki", "name": "Hachimaki", "jp": "鉢巻", "price": 0, "onigiri": [],
+     "desc": "The classic headband with a red rising sun (golden once you've earned it)."},
+    {"id": "itamae", "from": "a Restaurant evolution", "name": "Sushi chef's cap", "jp": "板前", "price": 300,
+     "onigiri": ["restaurant_evo_i", "restaurant_evo_ii", "restaurant_evo_iii", "restaurant_evo_iv", "restaurant_evo_legendary"],
+     "desc": "A crisp white itamae cap, for a counter-side master."},
+    {"id": "barista", "from": "Coffee & Co.", "name": "Barista", "jp": "バリスタ", "price": 400, "onigiri": ["coffee_co"],
+     "desc": "A flat cap and a brown apron."},
+    {"id": "toque", "from": "Bakery Heaven", "name": "Baker's toque", "jp": "コック帽", "price": 400, "onigiri": ["bakery_heaven"],
+     "desc": "A tall white chef's hat, dusted with flour."},
+    {"id": "beret", "from": "Macaron Maison", "name": "Beret", "jp": "ベレー帽", "price": 350, "onigiri": ["macaron_maison"],
+     "desc": "A soft red beret, très chic."},
+    {"id": "bandana", "from": "Grocery Store", "name": "Bandana", "jp": "バンダナ", "price": 300, "onigiri": ["grocery_store"],
+     "desc": "A green market bandana, knotted at the back."},
+    {"id": "santa", "from": "Santa's Coffee", "name": "Santa hat", "jp": "サンタ帽", "price": 400, "onigiri": ["santas_coffee"],
+     "desc": "Red and white, with a bobble that bounces."},
+    {"id": "happi", "from": "Lunar New Year", "name": "Happi coat", "jp": "法被", "price": 500, "onigiri": ["lunar_new_year"],
+     "desc": "A festival coat and a twisted headband."},
+    {"id": "muffler", "name": "Winter scarf", "jp": "マフラー", "price": 400, "onigiri": [],
+     "desc": "A striped scarf and fluffy earmuffs."},
+    {"id": "ryoricho", "name": "Head chef's hat", "jp": "料理長", "price": 1200, "onigiri": [],
+     "desc": "A tall hat trimmed in gold, for a chef at the top of their game."},
+    {"id": "uchufuku", "from": "Astronigiri", "name": "Astronaut helmet", "jp": "宇宙服", "price": 2000, "onigiri": ["astronigiri"],
+     "desc": "A round glass helmet. Cooking in zero gravity is harder than it looks."},
+]
+OUTFITS_BY_ID = {o["id"]: o for o in OUTFITS}
+
+# Colour tints (色): recolour the walls, floor or tables of any style (its light
+# and shade stay), or colour the seat cushions. Buying a tint unlocks it for
+# every part. Cushions can also use your Onigiri colour, for free.
+TINT_PRICE = 150
+TINTS: List[Dict[str, Any]] = [
+    {"id": "sakura", "name": "Sakura", "jp": "桜", "hex": "#e98aa8"},
+    {"id": "beni", "name": "Crimson", "jp": "紅", "hex": "#c8412f"},
+    {"id": "yuzu", "name": "Yuzu", "jp": "柚子", "hex": "#e8c23a"},
+    {"id": "matcha", "name": "Matcha", "jp": "抹茶", "hex": "#7aa84f"},
+    {"id": "sora", "name": "Sky", "jp": "空", "hex": "#5b9bd5"},
+    {"id": "fuji", "name": "Wisteria", "jp": "藤", "hex": "#9a7ac8"},
+    {"id": "kinari", "name": "Cream", "jp": "生成", "hex": "#e8dcc0"},
+    {"id": "sumi", "name": "Charcoal", "jp": "墨", "hex": "#3f3f46"},
+]
+TINTS_BY_ID = {t["id"]: t for t in TINTS}
+TINT_PARTS = ("walls", "floor", "tables", "cushions")
+
 CATALOG += PETS + ANIMALS + REWARDS
 CATALOG_BY_ID = {item["id"]: item for item in CATALOG}
 
@@ -207,6 +312,12 @@ def _defaults() -> Dict[str, Any]:
         "puffle_color": "",
         "bird_colors": [],  # owned Java sparrow colours
         "bird_color": "",
+        "room_styles": [],  # room styles bought with mon (ones owned in Onigiri are free and aren't listed)
+        "room": {"walls": "", "floor": "", "tables": ""},  # "" follows your Onigiri restaurant
+        "tints": [],  # colour tints bought with mon
+        "room_tint": {"walls": "", "floor": "", "tables": "", "cushions": ""},  # "" is the style's own; cushions may be "onigiri"
+        "outfits": [],  # chef outfits bought with mon
+        "outfit": "",  # "" is the hachimaki
         "today": {"date": "", "reviews": 0, "focus_done": 0, "leech_guests": 0},
         "pet": petmod.defaults(),
         # for the 統計 Stats window, recorded from this version on
@@ -319,6 +430,16 @@ class KitchenState:
             self.data[owned_key] = owned
             if self.data.get(current_key) not in owned:
                 self.data[current_key] = owned[0] if owned else ""
+        # (room styles and outfits from older or hand-edited saves: keep only real ones)
+        self.data["room_styles"] = [r for r in self.data.get("room_styles") or [] if r in ROOM_STYLES_BY_ID and r != "washoku"]
+        room = self.data.get("room") if isinstance(self.data.get("room"), dict) else {}
+        self.data["room"] = {p: room.get(p) if room.get(p) in ROOM_STYLES_BY_ID else "" for p in ROOM_PARTS}
+        self.data["tints"] = [t for t in self.data.get("tints") or [] if t in TINTS_BY_ID]
+        tint = self.data.get("room_tint") if isinstance(self.data.get("room_tint"), dict) else {}
+        self.data["room_tint"] = {p: tint.get(p) if tint.get(p) in TINTS_BY_ID or (p == "cushions" and tint.get(p) == "onigiri") else "" for p in TINT_PARTS}
+        self.data["outfits"] = [o for o in self.data.get("outfits") or [] if o in OUTFITS_BY_ID]
+        if self.data.get("outfit") not in OUTFITS_BY_ID:
+            self.data["outfit"] = ""
         if not isinstance(self.data.get("pets_extra"), dict):
             self.data["pets_extra"] = {}
         self.sync_pets()
@@ -897,6 +1018,93 @@ class KitchenState:
         self.save()
         return {"ok": True, "msg": f"{c['jp']} {c['name']} unlocked!"}
 
+    # ------------------------------------------------------------ room styles
+    def style_free(self, style: str, onigiri_owned: List[str]) -> bool:
+        """Free to use: 食堂, or a style matching a restaurant you own in Onigiri."""
+        item = ROOM_STYLES_BY_ID.get(style)
+        return bool(item) and (style == "washoku" or any(r in item["onigiri"] for r in onigiri_owned or []))
+
+    def style_have(self, style: str, onigiri_owned: List[str]) -> bool:
+        return self.style_free(style, onigiri_owned) or style in self.data["room_styles"]
+
+    def room_buy(self, style: str, onigiri_owned: List[str]) -> Dict[str, Any]:
+        item = ROOM_STYLES_BY_ID.get(style)
+        if not item:
+            return {"ok": False, "msg": "That style doesn't exist."}
+        if self.style_have(style, onigiri_owned):
+            return {"ok": True, "msg": f"{item['jp']} {item['name']} is already yours."}
+        if self.data["mon"] < item["price"]:
+            return {"ok": False, "msg": "Not enough mon yet. Keep serving guests!"}
+        self.spend(item["price"])
+        self.data["room_styles"].append(style)
+        self.save()
+        return {"ok": True, "msg": f"{item['jp']} {item['name']} unlocked!"}
+
+    def room_set(self, part: str, style: str, onigiri_owned: List[str]) -> Dict[str, Any]:
+        """Use a style for one part of the room ("walls", "floor", "tables") or
+        all of it ("all"). An empty style goes back to following Onigiri."""
+        parts = ROOM_PARTS if part == "all" else (part,) if part in ROOM_PARTS else ()
+        if not parts:
+            return {"ok": False, "msg": "That isn't part of the room."}
+        if style and style not in ROOM_STYLES_BY_ID:
+            return {"ok": False, "msg": "That style doesn't exist."}
+        if style and not self.style_have(style, onigiri_owned):
+            return {"ok": False, "msg": "Unlock that style first."}
+        for p in parts:
+            self.data["room"][p] = style
+        self.save_soon()
+        if not style:
+            return {"ok": True, "msg": "Matching your Onigiri restaurant."}
+        item = ROOM_STYLES_BY_ID[style]
+        return {"ok": True, "msg": f"{item['jp']} {item['name']}" + ("" if part == "all" else f" {part}") + "!"}
+
+    def outfit_free(self, outfit: str, onigiri_owned: List[str]) -> bool:
+        item = OUTFITS_BY_ID.get(outfit)
+        return bool(item) and (item["price"] == 0 or any(r in item["onigiri"] for r in onigiri_owned or []))
+
+    def tint_set(self, part: str, tint: str) -> Dict[str, Any]:
+        """Colour one part of the room with a tint you own, or buy the tint
+        first. An empty tint goes back to the style's own colours."""
+        if part not in TINT_PARTS:
+            return {"ok": False, "msg": "That isn't part of the room."}
+        if not tint or (part == "cushions" and tint == "onigiri"):
+            self.data["room_tint"][part] = tint
+            self.save_soon()
+            return {"ok": True, "msg": "Your Onigiri colour!" if tint else "Back to the style's own colours."}
+        item = TINTS_BY_ID.get(tint)
+        if not item:
+            return {"ok": False, "msg": "That colour doesn't exist."}
+        name = f"{item['jp']} {item['name']}"
+        if tint not in self.data["tints"]:
+            if self.data["mon"] < TINT_PRICE:
+                return {"ok": False, "msg": "Not enough mon yet. Keep serving guests!"}
+            self.spend(TINT_PRICE)
+            self.data["tints"].append(tint)
+            self.data["room_tint"][part] = tint
+            self.save()
+            return {"ok": True, "msg": f"{name} unlocked for every part of the room!"}
+        self.data["room_tint"][part] = tint
+        self.save_soon()
+        return {"ok": True, "msg": f"{name} {part}!"}
+
+    def outfit_set(self, outfit: str, onigiri_owned: List[str]) -> Dict[str, Any]:
+        """Wear an outfit you have, or buy it first."""
+        item = OUTFITS_BY_ID.get(outfit)
+        if not item:
+            return {"ok": False, "msg": "That outfit doesn't exist."}
+        name = f"{item['jp']} {item['name']}"
+        if not self.outfit_free(outfit, onigiri_owned) and outfit not in self.data["outfits"]:
+            if self.data["mon"] < item["price"]:
+                return {"ok": False, "msg": "Not enough mon yet. Keep serving guests!"}
+            self.spend(item["price"])
+            self.data["outfits"].append(outfit)
+            self.data["outfit"] = "" if outfit == "hachimaki" else outfit
+            self.save()
+            return {"ok": True, "msg": f"{name} unlocked!"}
+        self.data["outfit"] = "" if outfit == "hachimaki" else outfit
+        self.save_soon()
+        return {"ok": True, "msg": f"The chef is wearing the {item['name'].lower()}."}
+
     def puffle_color(self, color: str) -> Dict[str, Any]:
         return self.pet_color("puffle", color)
 
@@ -928,4 +1136,10 @@ class KitchenState:
             "birdColor": d.get("bird_color") or "",
             "birdColors": list(d.get("bird_colors") or []),
             "petNames": dict(d.get("pet_names") or {}),
+            "room": dict(d.get("room") or {}),
+            "roomStyles": list(d.get("room_styles") or []),
+            "tints": list(d.get("tints") or []),
+            "roomTint": dict(d.get("room_tint") or {}),
+            "outfit": d.get("outfit") or "",
+            "outfits": list(d.get("outfits") or []),
         }

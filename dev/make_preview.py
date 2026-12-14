@@ -92,7 +92,9 @@ except Exception as e:
     print("note: couldn't read Onigiri specials:", e)
     _specials = {"found": False, "book": [], "today": None}
 data = {"specials": _specials, "catalog": _state.CATALOG, "petSpecies": _pet.species_payload(),
-        "puffleColors": _state.PUFFLE_COLORS, "birdColors": _state.BIRD_COLORS, "puffleColorPrice": _state.PUFFLE_COLOR_PRICE}
+        "puffleColors": _state.PUFFLE_COLORS, "birdColors": _state.BIRD_COLORS, "puffleColorPrice": _state.PUFFLE_COLOR_PRICE,
+        "roomStyles": _state.ROOM_STYLES, "outfits": _state.OUTFITS,
+        "tints": _state.TINTS, "tintPrice": _state.TINT_PRICE}
 open(os.path.join(ROOT, "dev", "preview_data.js"), "w", encoding="utf-8").write(
     "window.OK_PREVIEW_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n")
 print("wrote dev/preview_data.js")

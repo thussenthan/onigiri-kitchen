@@ -99,3 +99,18 @@ def test_a_page_that_fails_to_build_does_not_leave_a_broken_window(main):
 def test_web_files_are_read_once(main):
     first = main._read_web("chip.js")
     assert first and main._read_web("chip.js") is first and main._read_web("missing.js") == ""
+
+
+def test_room_styles_and_outfits_go_through_the_kitchen_commands(main, monkeypatch):
+    monkeypatch.setattr(main.onigiri_link, "read_progress", lambda: {"owned": ["default", "coffee_co"]})
+    r = cmd(main, "room", json.dumps({"part": "walls", "style": "kissa"}))
+    assert r["ok"] and r["state"]["room"]["walls"] == "kissa" and r["owned"] == ["default", "coffee_co"]
+    assert not cmd(main, "room", json.dumps({"part": "walls", "style": "uchu"}))["ok"]
+    assert not cmd(main, "room", "not json")["ok"]
+    main.state.data["mon"] = 5000
+    assert cmd(main, "roombuy", "uchu")["ok"] and main.state.data["mon"] == 0
+    r = cmd(main, "outfit", "barista")
+    assert r["ok"] and r["state"]["outfit"] == "barista"
+    main.state.data["mon"] = 150
+    r = cmd(main, "tint", json.dumps({"part": "floor", "tint": "matcha"}))
+    assert r["ok"] and r["state"]["roomTint"]["floor"] == "matcha" and r["state"]["tints"] == ["matcha"]

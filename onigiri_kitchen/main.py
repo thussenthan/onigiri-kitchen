@@ -20,15 +20,17 @@ from . import diag, onigiri_link, savefile
 from . import review_stats as rstats
 from . import pet as petmod
 from .pomodoro import Pomodoro
-from .state import BIRD_COLORS, CATALOG, PET_FOR_SPECIES, CATALOG_BY_ID, anki_today, earned_rewards, PUFFLE_COLOR_PRICE, PUFFLE_COLORS, PUFFLE_COLORS_BY_ID, KitchenState
+from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE, PET_FOR_SPECIES, CATALOG_BY_ID, anki_today, earned_rewards, PUFFLE_COLOR_PRICE, PUFFLE_COLORS, PUFFLE_COLORS_BY_ID, KitchenState
 
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.11.2"
+VERSION = "1.12.0"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.12.0": ["Make it yours: the Shop has 10 interior styles (your Onigiri restaurant's style is free), colours for every part of the room, and 11 chef outfits.",
+               "New decor too, and a Shared table for a sixth seat."],
     "1.11.2": ["Close up for the night: click the window to draw the curtains, and the doorway to slide the door shut. Guests still come in, and it all opens again at dawn."],
     "1.11.1": ["The restaurant works from the keyboard: Tab to the picture, arrow keys choose, Enter taps. Press ? for the letter shortcuts (S shop, P pets, T stats, F focus timer, M mute)."],
     "1.11.0": ["Guests who are mid-meal when you close the kitchen no longer lose their tip.",
@@ -472,6 +474,10 @@ def init_payload(reason: str = "") -> Dict[str, Any]:
         "reviewsTotal": int((lifetime_stats(int(today.get("reviews", 0))) or {}).get("total", 0) or 0),  # the forest outside the window grows with it
         "takeout": state.pop_takeout(),
         "catalog": CATALOG,
+        "roomStyles": ROOM_STYLES,
+        "outfits": OUTFITS,
+        "tints": TINTS,
+        "tintPrice": TINT_PRICE,
         "conf": conf(),
         "timer": timer_payload(),
         "version": VERSION,
@@ -814,6 +820,32 @@ def handle_kitchen_cmd(cmd: str, arg: str, dialog: Optional[KitchenDialog]) -> A
             info = {}
         result = state.pet_color(str(info.get("kind", "")), str(info.get("color", "")))
         result["state"] = state.snapshot()
+        return result
+    if cmd == "tint":
+        try:
+            info = json.loads(arg or "{}")
+        except ValueError:
+            info = {}
+        info = info if isinstance(info, dict) else {}
+        result = state.tint_set(str(info.get("part", "")), str(info.get("tint", "")))
+        result["state"] = state.snapshot()
+        return result
+    if cmd in ("room", "roombuy", "outfit"):
+        # what you own in Onigiri decides what's free (read fresh: you may have just bought something there)
+        owned = onigiri_link.read_progress().get("owned") or ["default"]
+        if cmd == "room":
+            try:
+                info = json.loads(arg or "{}")
+            except ValueError:
+                info = {}
+            info = info if isinstance(info, dict) else {}
+            result = state.room_set(str(info.get("part", "")), str(info.get("style", "")), owned)
+        elif cmd == "roombuy":
+            result = state.room_buy(str(arg or ""), owned)
+        else:
+            result = state.outfit_set(str(arg or ""), owned)
+        result["state"] = state.snapshot()
+        result["owned"] = owned
         return result
     if cmd == "bump":
         state.bump(arg)

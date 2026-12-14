@@ -80,6 +80,15 @@ def test_level_name_and_theme_come_from_the_restaurant_file(onigiri):
     assert p["themeColor"] == "#517C58"  # (from the built-in table when Onigiri isn't loaded)
 
 
+def test_the_restaurants_you_own_in_onigiri_are_read(onigiri):
+    put(onigiri, "gamification_p.json", {"restaurant_level": {"current_theme_id": "coffee_co",
+        "owned_items": ["default", "macaron_maison", 7, "../evil", "coffee_co", "macaron_maison"]}})
+    p = onigiri_link.read_progress()
+    assert p["themeId"] == "coffee_co" and p["owned"] == ["default", "coffee_co", "macaron_maison"]
+    put(onigiri, "gamification_p.json", {"restaurant_level": {"owned_items": "junk"}})
+    assert onigiri_link.read_progress()["owned"] == ["default"]
+
+
 def test_the_hard_difficulties_need_more_xp_per_level(onigiri):
     put(onigiri, "gamification_p.json", {"restaurant_level": {"total_xp": 200}})
     put(onigiri, "settings_p.json", {"restaurant_level": {"difficulty": "Executive Chef"}})

@@ -18,6 +18,8 @@ break, nothing that gets sick or dies.
 - **A living pixel restaurant.** Click Onigiri's restaurant widget and your restaurant opens: lanterns,
   noren curtain in your restaurant's theme colour, and a window onto Mt. Fuji that follows your real clock
   and the season. At bedtime, draw the curtains and slide the door shut. Everything is drawn in code, with no image files.
+- **Make it yours.** Ten interior styles that match your Onigiri restaurant (café, pâtisserie, tea house, space station and more),
+  colours for the walls, floor, tables and cushions, and eleven chef outfits. Anything that goes with a restaurant you own in Onigiri is free.
 - **Guests come from studying.** Every 10 reviews in a deck brings a guest from that deck, and each deck
   gets its own look. Getting a leech card right sends a grumpy sour-plum guest who cheers up once fed.
   Finishing a focus session sends a golden guest. Guests are counted from Anki's review log for the day, so
@@ -98,6 +100,8 @@ break, nothing that gets sick or dies.
 | Night & festival | Your pet | The shop |
 |---|---|---|
 | ![Night](docs/night.png) | ![The pet card](docs/pet.png) | ![The shop](docs/shop.png) |
+
+![Make it yours: café walls to match Coffee & Co., a pâtisserie floor and a barista chef](docs/styles.png)
 
 ![The お品書き menu: tap the specials board to see your Specials Book](docs/menu.png)
 

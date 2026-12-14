@@ -984,6 +984,19 @@ body { background-image: none !important; font-family: var(--sans); }
 .ok-color.on { border-color: var(--matcha); box-shadow: inset 0 0 0 1px var(--matcha); }
 .ok-color[disabled] { opacity: 0.45; cursor: default; border-color: var(--line); }
 
+/* 内装 interior styles and 衣装 chef outfits */
+.ok-room-match { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.ok-room-match button { padding: 5px 12px; border-radius: 999px; border: 1.5px solid var(--shu); background: transparent; color: var(--shu); font: inherit; font-weight: 700; cursor: pointer; }
+.ok-room-match button:hover { background: var(--shu); color: var(--accent-fg); }
+.ok-item.ok-room canvas { background: none; height: 66px; }
+.ok-room-from { font-size: 11px !important; color: var(--ink-3) !important; flex: 0 !important; }
+.ok-item-foot.ok-room-foot { flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
+.ok-room-foot button { padding: 3px 7px; font-size: 10.5px; }
+.ok-item button.ok-room-part { border-color: var(--line); color: var(--ink-2); }
+.ok-item button.ok-room-part.on { border-color: var(--matcha); color: var(--matcha); }
+.ok-item button.ok-room-part:hover { background: var(--shu); border-color: var(--shu); color: var(--accent-fg); }
+.ok-outfit canvas { width: 34px; height: 46px; }
+
 /* ------------------------------------------------- starter chooser */
 .ok-starter { z-index: 40; }
 .ok-starter-card { width: min(520px, calc(100vw - 40px)); }
@@ -1323,3 +1336,12 @@ button:focus-visible, [role="button"]:focus-visible, a:focus-visible, input:focu
 /* keyboard: a visible ring on the picture, and text only screen readers get */
 #ok-canvas:focus-visible { outline: 3px solid var(--oni-accent-color, #e0a13a); outline-offset: 2px; }
 .ok-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ok-tints { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.ok-tint-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.ok-tint-part { width: 62px; font-size: 11.5px; color: var(--ink-2); }
+.ok-tint { width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid rgba(0,0,0,0.18); cursor: pointer; position: relative; }
+.ok-tint.on { outline: 2px solid var(--accent, #6fae45); outline-offset: 1px; }
+.ok-tint.ok-tint-new { opacity: 0.55; }
+.ok-tint.ok-tint-new:not(:disabled):hover { opacity: 0.9; }
+.ok-tint:disabled { cursor: not-allowed; opacity: 0.3; }
+.ok-tint i { font-style: normal; font-size: 12px; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,0.7); }

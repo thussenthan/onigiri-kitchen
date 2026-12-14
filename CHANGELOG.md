@@ -2,6 +2,17 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.12.0
+
+Make the restaurant your own (ideas from GitHub issues #1 and #2).
+
+- **Interior styles (内装).** Ten looks for the walls, floor and tables: 食堂 Japanese diner, 茶屋 Tea house, 喫茶 Café, 洋菓子店 Pâtisserie, タピオカ Boba bar, 市場 Market, 春節 New Year festival, 庭園 Garden palace, 天空 Sky hall and 宇宙 Space station. By default the room matches the restaurant you have equipped in Onigiri (Coffee & Co. gives the café). Every style that goes with a restaurant you own in Onigiri is free; you can also unlock one sooner with mon. Mix and match: walls from one style, floor from another, tables from a third.
+- **Colours (色).** Tint the walls, floor, tables or seat cushions of any style with one of eight colours (150 mon unlocks a colour everywhere). Cushions can also wear your Onigiri colour, for free.
+- **Chef outfits (衣装).** Eleven, worn one at a time: hachimaki, sushi chef's cap, barista, baker's toque, beret, bandana, Santa hat, happi coat, winter scarf, head chef's hat and astronaut helmet. The ones that go with an Onigiri restaurant are free when you own it.
+- **A sixth seat.** The new 相席 Shared table (level 10) makes the third table longer, so one more guest can eat at a time.
+- **New decor:** a retro poster, fairy lights (they twinkle after dark; tap to change their colours), a potted fern, a coffee machine (tap for a fresh cup) and a cake stand.
+- Kitchen reads which restaurants you own from Onigiri's save, read-only as before.
+
 ## 1.11.2
 
 - Close up for the night: the window has curtains (click to draw or open them) and the doorway a sliding door (click to shut it). With the door shut the noren is taken in and the sign reads 閉店中 (closed); guests waiting outside show as shadows on the paper, and the door still slides open to let them in. Both stay as you left them until dawn, then open by themselves. Suggested in an AnkiWeb review.
