@@ -15,7 +15,7 @@ Most of these can also be changed from the timer panel inside the kitchen (the d
 - `auto_start_next_focus`: start the next focus session as soon as a break ends.
 - `widget_click_opens_kitchen`: clicking the restaurant picture on Onigiri's main screen opens the kitchen. Shift-click still expands the widget the way Onigiri normally does.
 - `show_timer_chip` / `show_timer_chip_in_reviewer`: show the small dango timer in the corner.
-- `show_time_left_on_chip`: while you study (and on a deck's overview), the timer chip also shows about how long what's due today will take at your own pace, e.g. "~25m left". It updates after every card.
+- `show_time_left_on_chip`: while you study (and on a deck's overview), the timer chip also shows about how long what's due today will take at your own pace, e.g. "~25m left". It updates after every card. Also in Settings: "Show the time left on the dango timer".
 - `reviews_per_guest`: how many reviews in a deck bring one guest to your restaurant.
 - `sound` / `volume`: soft koto sounds, chimes and meows (0.0–1.0).
 - `shortcut`: keyboard shortcut for Tools → Onigiri Kitchen (restart Anki after changing it). `Ctrl` means Cmd on a Mac.

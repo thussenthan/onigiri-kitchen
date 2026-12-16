@@ -2,6 +2,10 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## Unreleased
+
+- **Turn time left on or off in Settings.** A new checkbox, "Show the time left on the dango timer", sits under the timer options. Unticking it clears the time from the chip straight away.
+
 ## 1.12.2
 
 - **Time left no longer runs long.** 1.12.1 could come out nearly twice the real time:

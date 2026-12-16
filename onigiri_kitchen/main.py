@@ -305,9 +305,10 @@ def chip_left() -> Optional[Dict[str, Any]]:
 
 
 def push_chip_left() -> None:
-    """After an answer (or undo), the reviewer's chip shows the new estimate."""
+    """After an answer (or undo), or a change in settings, the reviewer's chip
+    shows the new estimate (or none, when it's turned off)."""
     web = getattr(getattr(mw, "reviewer", None), "web", None)
-    if web is None or not conf().get("show_time_left_on_chip", True):
+    if web is None or mw.state != "review":
         return
     try:
         web.eval(f"window.OKChip && OKChip.left({json.dumps(chip_left())});")
@@ -912,6 +913,7 @@ def handle_kitchen_cmd(cmd: str, arg: str, dialog: Optional[KitchenDialog]) -> A
         except ValueError:
             pass
         push_timer()
+        push_chip_left()
         return conf()
     if cmd == "study":
         if dialog is not None:
