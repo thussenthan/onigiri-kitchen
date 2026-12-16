@@ -2,6 +2,11 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.12.1
+
+- **Time left is much more accurate.** It used Anki's logged answer time, which stops at the deck's maximum answer seconds and leaves out the moments between cards, so it came out about a quarter short. It now goes by the real time between your answers, and counts every card in its learning steps that comes round again today (Anki's own count only has the ones due in the next few minutes, so cards you had just started used to vanish from the estimate). Each learning card counts for the answers it still needs today, learned from your own history. Checked against a real review history, the typical error went from 35% to 21%.
+- **Time left on the dango timer.** While you study (and on a deck's overview), the corner timer shows about how long that deck and its subdecks will take, e.g. "~26m left", updated after every card. Hover for the breakdown. Turn it off with `show_time_left_on_chip`.
+
 ## 1.12.0
 
 Make the restaurant your own (ideas from GitHub issues #1 and #2).

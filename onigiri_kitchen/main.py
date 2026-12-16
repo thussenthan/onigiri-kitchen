@@ -25,10 +25,12 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.12.0"
+VERSION = "1.12.1"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.12.1": ["Time left is much closer to the clock now: it goes by how long your answers really take, and counts every card still in its learning steps today.",
+               "While you study, the dango timer shows the time left in that deck."],
     "1.12.0": ["Make it yours: the Shop has 10 interior styles (your Onigiri restaurant's style is free), colours for every part of the room, and 11 chef outfits.",
                "New decor too, and a Shared table for a sixth seat."],
     "1.11.2": ["Close up for the night: click the window to draw the curtains, and the doorway to slide the door shut. Guests still come in, and it all opens again at dawn."],

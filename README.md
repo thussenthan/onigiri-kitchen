@@ -41,7 +41,8 @@ break, nothing that gets sick or dies.
 - **A forest outside the window, and a bonsai that grows.** Japanese trees (pine, maple, cedar, sakura, bamboo, ginkgo) are planted along the road as your all-time review count climbs, and follow the seasons. The bonsai grows for most of a year from the day you buy it.
 - **Pomodoro timer.** One dango per focus session. When a break starts, the restaurant opens. When the
   break ends, you get a gentle nudge back to your cards. Long breaks are festival nights with fireworks.
-  A small dango timer sits in the corner of Anki's main screens. Focus only counts while you're actually reviewing:
+  A small dango timer sits in the corner of Anki's main screens; while you study it also shows about how long the
+  deck has left today ("~26m left", at your own pace). Focus only counts while you're actually reviewing:
   after 2 minutes without activity (change it in ⚙) it pauses (and gives that time back), then resumes on your next card.
   The ↺ button next to the timer resets the cycle. Rather study without breaks? Tap **∞ endless focus**: the clock
   counts up, no break pop-ups interrupt you, and every focus-length you study still counts as a finished session.
