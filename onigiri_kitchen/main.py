@@ -25,10 +25,11 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.12.2"
+VERSION = "1.12.3"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.12.3": ["You can turn the time left on the dango timer on or off in Settings."],
     "1.12.2": ["Time left no longer runs long: it leaves out sibling cards Anki buries, and counts only real study time (a pause over 30 seconds is a break)."],
     "1.12.1": ["Time left is much closer to the clock now: it goes by how long your answers really take, and counts every card still in its learning steps today.",
                "While you study, the dango timer shows the time left in that deck."],
