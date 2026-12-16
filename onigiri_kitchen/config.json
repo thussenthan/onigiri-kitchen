@@ -11,6 +11,7 @@
     "widget_click_opens_kitchen": true,
     "show_timer_chip": true,
     "show_timer_chip_in_reviewer": true,
+    "show_time_left_on_chip": true,
     "reviews_per_guest": 10,
     "sound": true,
     "volume": 0.5,

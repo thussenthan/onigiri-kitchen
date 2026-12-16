@@ -83,6 +83,10 @@
 .okc-time { font-variant-numeric: tabular-nums; min-width: 2.2em; }
 .okc-time:empty { display: none; } /* idle with no sessions yet: no blank gap before the cat */
 .okc.paused .okc-time { opacity: 0.55; }
+/* time left today, after the timer: quieter, with a hairline between them */
+.okc-left { font-variant-numeric: tabular-nums; color: var(--okc-sub); font-weight: 600; white-space: nowrap; }
+.okc-left:empty { display: none; }
+.okc-time:not(:empty) + .okc-left { padding-left: 6px; border-left: 1px solid var(--okc-line); }
 .okc-actions {
   display: inline-flex;
   max-width: 0;

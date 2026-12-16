@@ -4,6 +4,7 @@
   if (window.OKChip) return;
   const init = window.OK_CHIP_INIT || {};
   let data = init.timer || { pomo: { phase: 'idle' } };
+  let left = init.left || null; // time left today: { seconds, due: { new, learn, review, total } }
   let lastPhase = data.pomo && data.pomo.phase;
   let chip = null;
 
@@ -15,6 +16,22 @@
     const s = Math.max(0, Math.round(ms / 1000));
     const m = Math.floor(s / 60);
     return m + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // 1h15m / 25m / <1m: compact, it sits beside the timer
+  function mins(secs) {
+    const m = Math.round(secs / 60);
+    if (m < 1) return '<1m';
+    return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? (m % 60) + 'm' : '') : m + 'm';
+  }
+
+  function leftTip() {
+    if (!left || !left.due) return '';
+    const d = left.due;
+    const where = left.deck ? ' in ' + left.deck : '';
+    return d.total
+      ? `残り About ${mins(left.seconds)} left${where} today: ${d.total} cards due (${d.new} new, ${d.learn} learning, ${d.review} review), at your own pace`
+      : `残り Nothing left due${where} today`;
   }
 
   function remaining(p) {
@@ -45,7 +62,7 @@
     chip.innerHTML =
       '<button class="okc-main" title="Open Onigiri Kitchen">' +
       '<span class="okc-dango"><i></i><i></i><i></i></span>' +
-      '<span class="okc-label"></span><span class="okc-time"></span>' +
+      '<span class="okc-label"></span><span class="okc-time"></span><span class="okc-left"></span>' +
       '<span class="okc-cat">' + pixelSvg(CAT_SLEEP, 'okc-cat-sleep') + pixelSvg(CAT_SIT, 'okc-cat-sit') + '<span class="okc-z">z</span></span></button>' +
       '<span class="okc-actions">' +
       '<button class="okc-btn" data-act="toggle" title="Start / pause"></button>' +
@@ -95,6 +112,10 @@
       label.textContent = '食堂';
       time.textContent = p.rounds ? p.rounds + '/' + p.cycle : '';
     }
+    const leftEl = chip.querySelector('.okc-left');
+    const due = left && left.due ? left.due.total : 0;
+    leftEl.textContent = left && left.due ? (due ? '~' + mins(left.seconds) + ' left' : 'all done') : '';
+    chip.classList.toggle('has-left', !!(left && left.due));
     toggle.innerHTML = p.phase === 'idle' || p.paused ? '&#x25B6;&#xFE0E;' : '&#x23F8;&#xFE0E;';
     chip.title =
       p.phase === 'focus' && p.idle ? '休止 Paused: focus stopped while you were away. Answer a card to resume.' :
@@ -102,6 +123,7 @@
       p.phase === 'focus' ? '集中 Focus session' :
       p.phase === 'break' ? (p.longBreak ? '祭り Festival night: a long break, and your restaurant is open' : '休憩 Break: your restaurant is open') :
       '食堂 Shokudō (restaurant): Onigiri Kitchen';
+    if (left && left.due) chip.title += '\n' + leftTip();
     const frac = p.endless
       ? (((p.elapsed || 0) + (p.paused ? 0 : Math.max(0, Date.now() - (p.now || Date.now())))) % (p.total || 1)) / (p.total || 1)
       : p.total ? 1 - remaining(p) / p.total : 0;
@@ -162,6 +184,10 @@
   }
 
   window.OKChip = {
+    left(next) {
+      left = next || null;
+      render();
+    },
     update(next) {
       if (!next) return;
       data = next;

@@ -61,6 +61,7 @@ DEFAULT_CONF: Dict[str, Any] = {
     "widget_click_opens_kitchen": True,
     "show_timer_chip": True,
     "show_timer_chip_in_reviewer": True,
+    "show_time_left_on_chip": True,
     "reviews_per_guest": 10,
     "sound": True,
     "volume": 0.5,
@@ -285,6 +286,32 @@ def _eval_kitchen(js: str) -> None:
             pass
 
 
+def chip_left() -> Optional[Dict[str, Any]]:
+    """Time left today in the deck you're studying (with its subdecks), for
+    the timer chip; None when it's turned off."""
+    if not conf().get("show_time_left_on_chip", True):
+        return None
+    try:
+        deck = mw.col.decks.current()
+    except Exception:
+        return None
+    t = time_left_today(int(deck["id"]))
+    if not t:
+        return None
+    return {"seconds": t["seconds"], "due": t["due"], "deck": str(deck["name"]).split("::")[-1]}
+
+
+def push_chip_left() -> None:
+    """After an answer (or undo), the reviewer's chip shows the new estimate."""
+    web = getattr(getattr(mw, "reviewer", None), "web", None)
+    if web is None or not conf().get("show_time_left_on_chip", True):
+        return
+    try:
+        web.eval(f"window.OKChip && OKChip.left({json.dumps(chip_left())});")
+    except Exception:
+        pass
+
+
 # ------------------------------------------------------------------- reviews
 def on_answer(reviewer: Reviewer, card: Any, ease: int) -> None:
     deck_id = card.odid or card.did
@@ -303,6 +330,7 @@ def on_answer(reviewer: Reviewer, card: Any, ease: int) -> None:
                                  counts[0] if counts else None, deck_id, counts[1] if counts else None)
     pomo.on_review()
     check_daily_goal()
+    push_chip_left()
     if _pending_notes:
         # you've just finished a card: now's a good moment for anything that waited
         QTimer.singleShot(400, _flush_notes)
@@ -326,6 +354,7 @@ def _sync_with_log() -> None:
 def on_undo(*_args: Any) -> None:
     # An undone review disappears from Anki's log, so re-count from it.
     _sync_with_log()
+    push_chip_left()
     _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
 
 
@@ -1241,6 +1270,55 @@ def _time_params(cutoff: int) -> Dict[str, Any]:
     return value
 
 
+def _deck_node(node: Any, deck_id: int) -> Any:
+    if int(getattr(node, "deck_id", -1)) == deck_id:
+        return node
+    for child in getattr(node, "children", []):
+        found = _deck_node(child, deck_id)
+        if found is not None:
+            return found
+    return None
+
+
+def time_left_today(deck_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """How long what's still due today will take at your own pace (see
+    time_left.py): everything, or one deck with its subdecks."""
+    try:
+        cutoff = int(mw.col.sched.day_cutoff)
+        db = mw.col.db
+        start_ms = (cutoff - 86400) * 1000
+        tree = mw.col.sched.deck_due_tree()
+        where = ""
+        if deck_id is not None:
+            tree = _deck_node(tree, int(deck_id))
+            if tree is None:
+                return None
+            where = " and c.did in (%s)" % ",".join(str(int(i)) for i in mw.col.decks.deck_and_child_ids(deck_id))
+        due_new, due_review = int(tree.new_count), int(tree.review_count)
+        params = _time_params(cutoff)
+        today_rows = db.all("select id, cid, type, ease, time from revlog where type in (0, 1, 2) and id > ? order by id", start_ms)
+        per = time_left.blend_today(params, today_rows)
+        # every card in learning that comes round again today (Anki's own count
+        # has only those due in the next few minutes, so cards you've just
+        # started vanish from it until their next step), with the learning
+        # answers each has had since it was new or last failed
+        learning = [(0 if int(ctype) == 1 else 2, int(k or 0)) for ctype, k in db.all(
+            "select c.type, (select count() from revlog r where r.cid = c.id and r.type in (0, 2) and r.id > "
+            "coalesce((select max(id) from revlog r2 where r2.cid = c.id and r2.type = 1), 0)) "
+            "from cards c where ((c.queue = 1 and c.due < ?) or (c.queue = 3 and c.due <= ?))" + where,
+            cutoff, int(mw.col.sched.today))]
+    except Exception as e:
+        diag.error("couldn't estimate today's time", e)
+        return None
+    return {
+        "seconds": round(time_left.estimate(params, per, due_new, due_review, learning)),
+        "due": {"new": due_new, "learn": len(learning), "review": due_review,
+                "total": due_new + len(learning) + due_review},
+        "params": params,
+        "per": per,
+    }
+
+
 def study_today() -> Optional[Dict[str, Any]]:
     """Today's studying (cards, time, pace, retention) and what's still due,
     with an estimate of how long it will take at your own pace (see
@@ -1263,25 +1341,14 @@ def study_today() -> Optional[Dict[str, Any]]:
             "select type, count(), sum(time), sum(case when ease = 1 then 1 else 0 end) from revlog "
             "where type in (0, 1, 2, 3) and id > ? group by type", start_ms)}
 
-        tree = mw.col.sched.deck_due_tree()
-        due_new, due_review = int(tree.new_count), int(tree.review_count)
-        params = _time_params(cutoff)
-        today_rows = db.all("select id, cid, type, ease, time from revlog where type in (0, 1, 2) and id > ? order by id", start_ms)
-        per = time_left.blend_today(params, today_rows)
-        # every card in learning that comes round again today (Anki's own count
-        # has only those due in the next few minutes, so cards you've just
-        # started vanish from it until their next step), with the learning
-        # answers each has had since it was new or last failed
-        learning = [(0 if int(ctype) == 1 else 2, int(k or 0)) for ctype, k in db.all(
-            "select c.type, (select count() from revlog r where r.cid = c.id and r.type in (0, 2) and r.id > "
-            "coalesce((select max(id) from revlog r2 where r2.cid = c.id and r2.type = 1), 0)) "
-            "from cards c where (c.queue = 1 and c.due < ?) or (c.queue = 3 and c.due <= ?)",
-            cutoff, int(mw.col.sched.today))]
-        due_learn = len(learning)
+        left = time_left_today()
+        if left is None:
+            return None
+        params, per = left["params"], left["per"]
+        due_new, due_learn, due_review = left["due"]["new"], left["due"]["learn"], left["due"]["review"]
     except Exception as e:
-        diag.error("couldn't estimate today's time", e)
+        diag.error("couldn't read today's studying", e)
         return None
-    estimate = time_left.estimate(params, per, due_new, due_review, learning)
     value = {
         "cards": today_n,
         "seconds": round(ms / 1000),
@@ -1290,7 +1357,7 @@ def study_today() -> Optional[Dict[str, Any]]:
         "newCards": new_today,
         "byType": [today_types.get(t, [0, 0, 0]) for t in (0, 1, 2, 3)],
         "due": {"new": due_new, "learn": due_learn, "review": due_review, "total": due_new + due_learn + due_review},
-        "estimateSeconds": round(estimate),
+        "estimateSeconds": left["seconds"],
         "paces": time_left.summary(params, per),
     }
     _today_cache.update(key=key, value=value)
@@ -1385,6 +1452,8 @@ def on_webview_content(web_content: Any, context: Any) -> None:
         "chip": show_chip,
         "widget": is_deck_browser and bool(c.get("widget_click_opens_kitchen", True)),
         "timer": timer_payload(),
+        # (the deck list has the widget for this; the chip carries it while you study)
+        "left": chip_left() if show_chip and (is_reviewer or is_overview) else None,
     }
     web_content.head += (
         f"<style>{_read_web('chip.css')}</style>"
