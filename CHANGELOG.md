@@ -2,6 +2,13 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.12.2
+
+- **Time left no longer runs long.** 1.12.1 could come out nearly twice the real time:
+  - It counted sibling cards that Anki buries once you've answered one card of a note. It now uses the counts Anki's own study queue shows for the deck you're studying, and for the deck list and Stats it counts notes instead of cards wherever a deck's options bury siblings. (Checked against Anki's queue in 75 real decks: an exact match in every one.)
+  - It counted pauses of up to 5 minutes as studying. Now a pause over 30 seconds is a break, and pace comes from your last 2000 answers of each kind rather than the last 30 days, so a few slow days can't set it.
+- Picked by replaying a real review history against 15 ways of estimating: this one was off by 18% in a typical case, against 57% for 1.12.1. The replay is in `dev/time_left_backtest.py`, to check it against your own collection.
+
 ## 1.12.1
 
 - **Time left is much more accurate.** It used Anki's logged answer time, which stops at the deck's maximum answer seconds and leaves out the moments between cards, so it came out about a quarter short. It now goes by the real time between your answers, and counts every card in its learning steps that comes round again today (Anki's own count only has the ones due in the next few minutes, so cards you had just started used to vanish from the estimate). Each learning card counts for the answers it still needs today, learned from your own history. Checked against a real review history, the typical error went from 35% to 21%.

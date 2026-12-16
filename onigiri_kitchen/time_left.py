@@ -8,18 +8,28 @@ Two things make this close to the clock on the wall:
 - Pace is wall-clock time between answers, not the answer time Anki logs.
   The logged time stops at the deck's "maximum answer seconds" and leaves out
   the moments between cards, so it runs well short of real time. A gap longer
-  than BREAK is a break: that answer counts only its logged time.
+  than BREAK (30 seconds) is a break, not study: that answer counts only its
+  logged time. Each kind of answer's pace is the average of your last PACE_N
+  of that kind, so a handful of slow days with few reviews in them can't set
+  the review pace.
 - A card in learning is worth the answers it still has to go today, learned
   from your own history: how many more answers a card took on the same day
   once it had k learning answers behind it.
-Checked against a real collection's history: the old way (logged time and a
-flat 1.3 answers per learning card) came out about a quarter short.
+dev/time_left_backtest.py replays a collection's history to check this
+against 14 other ways of doing it. On a real one (study time, a pause over
+30 seconds being a break) this came out best: typical error 18%, about half
+of all estimates within 20%, leaning a little long (+10%). Logged time alone
+was 25% off; a 2- or 5-minute break counted pauses as study and ran 30-57%
+long; and correcting itself by its own recent misses didn't do better.
+Which cards are left (daily limits, buried siblings) comes from Anki.
 """
 from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-BREAK = 300_000  # ms: a longer gap between answers is a break, not study
+BREAK = 30_000  # ms: a longer gap between answers is a break, not study
+PACE_N = 2000  # pace: the average of your last this-many answers of each kind
+HABITS_DAYS = 30  # learning steps and lapse rate: the last this-many days you studied
 MAX_K = 4  # learning answers behind a card: 4 or more are pooled
 DAY_MS = 86_400_000
 
@@ -39,10 +49,12 @@ def wall_seconds(rows: Sequence[Row]) -> List[float]:
 
 
 def fit(rows: Sequence[Row], cutoff: int) -> Dict[str, Any]:
-    """Your pace and learning habits from past rows (oldest first). `cutoff`
-    is the end of today in seconds; days end at the same time of day."""
+    """Your pace and learning habits from past rows (oldest first; give a few
+    months, so there are PACE_N of each kind). `cutoff` is the end of today in
+    seconds; days end at the same time of day."""
     rows = [r for r in rows if r[2] in (0, 1, 2)]
     wall = wall_seconds(rows)
+    recent = (rows[-1][0] - HABITS_DAYS * DAY_MS) if rows else 0
 
     def day(ms: int) -> int:
         return (ms - cutoff * 1000) // DAY_MS
@@ -76,15 +88,15 @@ def fit(rows: Sequence[Row], cutoff: int) -> Dict[str, Any]:
     secs: Dict[int, List[float]] = {0: [], 1: [], 2: []}
     for r, w in zip(rows, wall):
         secs[r[2]].append(w)
-    pace = {t: (sum(v) / len(v) if v else None) for t, v in secs.items()}
+    pace = {t: (sum(v[-PACE_N:]) / len(v[-PACE_N:]) if v else None) for t, v in secs.items()}
 
     still: Dict[str, float] = {}
     for t in (0, 2):
         for k in range(MAX_K + 1):
-            vals = [rem[i] for i in range(len(rows)) if rows[i][2] == t and min(ks[i], MAX_K) == k]
+            vals = [rem[i] for i in range(len(rows)) if rows[i][0] > recent and rows[i][2] == t and min(ks[i], MAX_K) == k]
             if len(vals) >= 5:
                 still[f"{t}:{k}"] = sum(vals) / len(vals)
-    reviews = [r for r in rows if r[2] == 1]
+    reviews = [r for r in rows if r[2] == 1 and r[0] > recent]
     fails = sum(1 for r in reviews if r[3] == 1)
     return {
         "pace": pace,

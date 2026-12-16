@@ -57,3 +57,26 @@ def test_todays_pace_pulls_the_estimate_once_there_is_enough_of_it():
     per = tl.blend_today(params, today)
     assert 14 < per[1] < 16  # half-way-ish towards today's pace
     assert per[0] == 10.0
+
+
+def test_pace_is_the_last_pace_n_answers_of_each_kind():
+    old = [row(i * 30_000, 100 + i, 1) for i in range(50)]  # slow reviews long ago: 30 s apart
+    start = 50 * 30_000 + 10 * DAY
+    new = [row(start + i * 10_000, 200 + i, 1) for i in range(30)]  # recent ones: 10 s apart
+    saved = tl.PACE_N
+    try:
+        tl.PACE_N = 29
+        assert tl.fit(old + new, CUTOFF)["pace"][1] == 10.0  # only the recent ones count
+    finally:
+        tl.PACE_N = saved
+
+
+def test_pauses_over_thirty_seconds_are_breaks():
+    rows = [row(0, 1, 1, time=6000), row(45_000, 2, 1, time=6000), row(55_000, 3, 1, time=6000)]
+    assert tl.wall_seconds(rows) == [6.0, 6.0, 10.0]
+
+
+def test_lapse_rate_and_learning_steps_come_from_the_last_30_days():
+    long_ago = [row(i * 1000, i, 1, ease=1) for i in range(20)]  # all failed, months ago
+    recent = [row(100 * DAY + i * 1000, 100 + i, 1, ease=3) for i in range(20)]  # all passed
+    assert tl.fit(long_ago + recent, CUTOFF)["lapseRate"] == 0

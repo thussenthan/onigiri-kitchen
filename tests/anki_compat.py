@@ -27,6 +27,8 @@ from aqt.reviewer import Reviewer  # noqa: E402
 from aqt.webview import AnkiWebView  # noqa: E402
 import aqt.utils  # noqa: E402
 import anki.hooks  # noqa: E402
+from anki.decks import DeckManager  # noqa: E402
+from anki.scheduler.v3 import Scheduler as V3Scheduler  # noqa: E402
 
 problems = []
 
@@ -50,6 +52,9 @@ for what, ok in {
     "DeckBrowser, Reviewer classes": bool(DeckBrowser and Reviewer),
     "anki.hooks.wrap": hasattr(anki.hooks, "wrap"),
     **{f"aqt.utils.{n}": hasattr(aqt.utils, n) for n in ("openLink", "restoreGeom", "saveGeom", "tooltip", "askUser")},
+    # time left today: the study queue's counts and the deck options that bury siblings
+    **{f"Scheduler.{n}": hasattr(V3Scheduler, n) for n in ("counts", "deck_due_tree", "day_cutoff", "today")},
+    **{f"DeckManager.{n}": hasattr(DeckManager, n) for n in ("current", "deck_and_child_ids", "config_dict_for_deck_id")},
 }.items():
     if not ok:
         problems.append(f"missing: {what}")

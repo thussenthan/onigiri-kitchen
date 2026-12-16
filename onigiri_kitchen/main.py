@@ -25,10 +25,11 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.12.1"
+VERSION = "1.12.2"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.12.2": ["Time left no longer runs long: it leaves out sibling cards Anki buries, and counts only real study time (a pause over 30 seconds is a break)."],
     "1.12.1": ["Time left is much closer to the clock now: it goes by how long your answers really take, and counts every card still in its learning steps today.",
                "While you study, the dango timer shows the time left in that deck."],
     "1.12.0": ["Make it yours: the Shop has 10 interior styles (your Onigiri restaurant's style is free), colours for every part of the room, and 11 chef outfits.",
@@ -1258,15 +1259,15 @@ _params_cache: Dict[str, Any] = {"key": None, "value": None}
 
 
 def _time_params(cutoff: int) -> Dict[str, Any]:
-    """Pace and learning habits from the 30 days you studied before today
-    (counted back from your last study day before today). Once a day."""
+    """Pace and learning habits from up to 180 days before today (see
+    time_left.fit for which part of it each uses). Once a day."""
     if _params_cache["key"] == cutoff:
         return _params_cache["value"]
     db = mw.col.db
     start_ms = (cutoff - 86400) * 1000
     last = int(db.scalar("select coalesce(max(id), 0) from revlog where id <= ?", start_ms) or 0)
     rows = db.all("select id, cid, type, ease, time from revlog where type in (0, 1, 2) and id > ? and id <= ? order by id",
-                  last - 30 * 86400 * 1000, start_ms) if last else []
+                  last - 180 * 86400 * 1000, start_ms) if last else []
     value = time_left.fit(rows, cutoff)
     _params_cache.update(key=cutoff, value=value)
     return value
@@ -1280,6 +1281,57 @@ def _deck_node(node: Any, deck_id: int) -> Any:
         if found is not None:
             return found
     return None
+
+
+def _after_burying(deck_id: Optional[int], new: int, review: int, where: str) -> Tuple[int, int]:
+    """New and review cards you'll really see today: Anki's deck list counts
+    every card, but answering one card of a note buries its siblings when the
+    deck's options say so (one card per note shows up). For the deck you're
+    studying, Anki's own study queue knows (the numbers under the card);
+    elsewhere, count notes instead of cards where the deck's options bury."""
+    col = mw.col
+    try:
+        if deck_id is not None and int(col.decks.current()["id"]) == int(deck_id):
+            counts = col.sched.counts()
+            return int(counts[0]), int(counts[2])
+    except Exception:
+        pass
+    bury: Dict[int, Tuple[bool, bool]] = {}
+
+    def flags(did: int) -> Tuple[bool, bool]:
+        if did not in bury:
+            try:
+                c = col.decks.config_dict_for_deck_id(did)
+                bury[did] = (bool(c["new"].get("bury")), bool(c["rev"].get("bury")))
+            except Exception:
+                bury[did] = (False, False)
+        return bury[did]
+
+    today = int(col.sched.today)
+    rows = col.db.all("select c.nid, case when c.odid then c.odid else c.did end, c.queue from cards c "
+                      "where ((c.queue = 2 and c.due <= ?) or c.queue = 0)" + where, today)
+    taken = set(nid for nid, _d, q in col.db.all(
+        "select c.nid, 0, c.queue from cards c where (c.queue = 1 and c.due < ?) or (c.queue = 3 and c.due <= ?)" + where,
+        int(col.sched.day_cutoff), today))
+    n_rev = 0
+    for nid, did, q in rows:  # reviews come first in Anki's queue
+        if q != 2:
+            continue
+        if flags(int(did))[1]:
+            if nid in taken:
+                continue
+            taken.add(nid)
+        n_rev += 1
+    n_new = 0
+    for nid, did, q in rows:
+        if q != 0:
+            continue
+        if flags(int(did))[0]:
+            if nid in taken:
+                continue
+            taken.add(nid)
+        n_new += 1
+    return min(new, n_new), min(review, n_rev)
 
 
 def time_left_today(deck_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
@@ -1296,7 +1348,7 @@ def time_left_today(deck_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
             if tree is None:
                 return None
             where = " and c.did in (%s)" % ",".join(str(int(i)) for i in mw.col.decks.deck_and_child_ids(deck_id))
-        due_new, due_review = int(tree.new_count), int(tree.review_count)
+        due_new, due_review = _after_burying(deck_id, int(tree.new_count), int(tree.review_count), where)
         params = _time_params(cutoff)
         today_rows = db.all("select id, cid, type, ease, time from revlog where type in (0, 1, 2) and id > ? order by id", start_ms)
         per = time_left.blend_today(params, today_rows)
