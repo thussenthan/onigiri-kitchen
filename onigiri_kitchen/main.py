@@ -16,7 +16,7 @@ from aqt.reviewer import Reviewer
 from aqt.utils import openLink, restoreGeom, saveGeom, tooltip
 from aqt.webview import AnkiWebView
 
-from . import diag, onigiri_link, savefile
+from . import diag, onigiri_link, savefile, time_left
 from . import review_stats as rstats
 from . import pet as petmod
 from .pomodoro import Pomodoro
@@ -1223,13 +1223,28 @@ def restaurant_progress() -> Dict[str, Any]:
 
 
 _today_cache: Dict[str, Any] = {"key": None, "value": None}
+_params_cache: Dict[str, Any] = {"key": None, "value": None}
+
+
+def _time_params(cutoff: int) -> Dict[str, Any]:
+    """Pace and learning habits from the 30 days you studied before today
+    (counted back from your last study day before today). Once a day."""
+    if _params_cache["key"] == cutoff:
+        return _params_cache["value"]
+    db = mw.col.db
+    start_ms = (cutoff - 86400) * 1000
+    last = int(db.scalar("select coalesce(max(id), 0) from revlog where id <= ?", start_ms) or 0)
+    rows = db.all("select id, cid, type, ease, time from revlog where type in (0, 1, 2) and id > ? and id <= ? order by id",
+                  last - 30 * 86400 * 1000, start_ms) if last else []
+    value = time_left.fit(rows, cutoff)
+    _params_cache.update(key=cutoff, value=value)
+    return value
 
 
 def study_today() -> Optional[Dict[str, Any]]:
     """Today's studying (cards, time, pace, retention) and what's still due,
-    with an estimate of how long it will take at your own pace: seconds per
-    answer by card type and answers per new card, from the last 30 days (all
-    time if that's empty)."""
+    with an estimate of how long it will take at your own pace (see
+    time_left.py)."""
     try:
         cutoff = int(mw.col.sched.day_cutoff)
         db = mw.col.db
@@ -1248,56 +1263,25 @@ def study_today() -> Optional[Dict[str, Any]]:
             "select type, count(), sum(time), sum(case when ease = 1 then 1 else 0 end) from revlog "
             "where type in (0, 1, 2, 3) and id > ? group by type", start_ms)}
 
-        def paces(since: int) -> Dict[int, Tuple[int, int]]:
-            return {int(t): (int(c), int(m or 0)) for t, c, m in db.all(
-                "select type, count(), sum(time) from revlog where type in (0, 1, 2) and id > ? group by type", since)}
-
-        since = (cutoff - 30 * 86400) * 1000
-        month = paces(since)
-        if not month:
-            since = 0
-            month = paces(0)
-        new_seen = db.scalar("select count(distinct cid) from revlog where type = 0 and id > ?", since) or 0
-        # how often a review fails, and how many relearning answers each lapse costs
-        rv = db.first("select count(), sum(case when ease = 1 then 1 else 0 end) from revlog where type = 1 and id > ?", since) or (0, 0)
-        lapse_rate = ((rv[1] or 0) / rv[0]) if rv[0] else 0.1
-
-        def per(t: int, default: float) -> float:
-            c, m = month.get(t, (0, 0))
-            return m / 1000 / c if c else default
-
-        learn_s = per(0, 8.0)
-        review_s = per(1, 8.0)
-        relearn_s = per(2, learn_s)
-        answers_per_new = (month.get(0, (0, 0))[0] / new_seen) if new_seen else 2.5
-        lapses = rv[1] or 0
-        answers_per_lapse = (month.get(2, (0, 0))[0] / lapses) if lapses else 1.5
-        # today's own pace beats the monthly one once there's enough of it
-        # (you're faster or slower than usual today, and that's what the rest
-        # of today will look like)
-        for t, c, m, _f in ((t, *today_types.get(t, [0, 0, 0])) for t in (0, 1, 2)):
-            if c >= 15 and m > 0:
-                blend = min(0.6, c / 100)
-                today_s = m / 1000 / c
-                if t == 0:
-                    learn_s = learn_s * (1 - blend) + today_s * blend
-                elif t == 1:
-                    review_s = review_s * (1 - blend) + today_s * blend
-                else:
-                    relearn_s = relearn_s * (1 - blend) + today_s * blend
         tree = mw.col.sched.deck_due_tree()
-        due_new, due_learn, due_review = int(tree.new_count), int(tree.learn_count), int(tree.review_count)
+        due_new, due_review = int(tree.new_count), int(tree.review_count)
+        params = _time_params(cutoff)
+        today_rows = db.all("select id, cid, type, ease, time from revlog where type in (0, 1, 2) and id > ? order by id", start_ms)
+        per = time_left.blend_today(params, today_rows)
+        # every card in learning that comes round again today (Anki's own count
+        # has only those due in the next few minutes, so cards you've just
+        # started vanish from it until their next step), with the learning
+        # answers each has had since it was new or last failed
+        learning = [(0 if int(ctype) == 1 else 2, int(k or 0)) for ctype, k in db.all(
+            "select c.type, (select count() from revlog r where r.cid = c.id and r.type in (0, 2) and r.id > "
+            "coalesce((select max(id) from revlog r2 where r2.cid = c.id and r2.type = 1), 0)) "
+            "from cards c where (c.queue = 1 and c.due < ?) or (c.queue = 3 and c.due <= ?)",
+            cutoff, int(mw.col.sched.today))]
+        due_learn = len(learning)
     except Exception as e:
         diag.error("couldn't estimate today's time", e)
         return None
-    # new cards take a few learning answers each; cards already in learning
-    # still need about one more (they have steps left, or come round again);
-    # reviews cost one answer plus, when they fail, the relearning that follows
-    estimate = (
-        due_new * answers_per_new * learn_s
-        + due_learn * learn_s * 1.3
-        + due_review * (review_s + lapse_rate * answers_per_lapse * relearn_s)
-    )
+    estimate = time_left.estimate(params, per, due_new, due_review, learning)
     value = {
         "cards": today_n,
         "seconds": round(ms / 1000),
@@ -1307,7 +1291,7 @@ def study_today() -> Optional[Dict[str, Any]]:
         "byType": [today_types.get(t, [0, 0, 0]) for t in (0, 1, 2, 3)],
         "due": {"new": due_new, "learn": due_learn, "review": due_review, "total": due_new + due_learn + due_review},
         "estimateSeconds": round(estimate),
-        "paces": {"learning": round(learn_s, 1), "review": round(review_s, 1), "relearning": round(relearn_s, 1), "answersPerNew": round(answers_per_new, 1)},
+        "paces": time_left.summary(params, per),
     }
     _today_cache.update(key=key, value=value)
     return value
