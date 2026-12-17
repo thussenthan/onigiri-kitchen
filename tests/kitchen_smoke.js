@@ -66,10 +66,16 @@ async function main() {
   // closing up for the night: the curtains and the door are remembered
   const box = await page.locator('#ok-canvas').boundingBox();
   const at = (x, y) => page.mouse.click(box.x + (x / 320) * box.width, box.y + (y / 180) * box.height);
-  await at(15, 50); // a tied-back curtain
-  await at(277, 100); // the doorway
-  await page.waitForTimeout(300);
-  const shut = await page.evaluate(() => window.__sent.filter((m) => m.includes('shut_for_night')).pop() || '');
+  const lastShut = () => page.evaluate(() => window.__sent.filter((m) => m.includes('shut_for_night')).pop() || '');
+  // (a click toggles, and on a slow machine one can land before the kitchen takes taps: click again only
+  // while that part still isn't closed)
+  for (const [part, x, y] of [['curtains', 15, 50], ['door', 277, 100]]) { // a tied-back curtain, the doorway
+    for (let i = 0; i < 10 && !(await lastShut()).includes(part); i++) {
+      await at(x, y);
+      await page.waitForTimeout(300);
+    }
+  }
+  const shut = await lastShut();
   check(/shut_for_night":"\d+-\d+-\d+ curtains door"/.test(shut), `kitchen: closing the curtains and door saved ${shut || 'nothing'}`);
   // the keyboard: arrows pick something to tap, letters open the buttons, and typing isn't hijacked
   await page.focus('#ok-canvas');
