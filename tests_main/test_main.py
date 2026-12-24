@@ -131,6 +131,33 @@ def test_an_open_kitchen_hears_about_each_review(main):
     assert sent == [f"window.OK && OK.onReviews(7, {json.dumps(main.state.data['today']['date'])})"]
 
 
+def test_a_sync_or_a_new_day_sends_the_older_days_again(main):
+    sent = []
+    main._eval_kitchen = sent.append
+    main._dialog = object()
+    main.cards_known = lambda: 40
+    asked = []
+
+    def life(n):
+        asked.append(main._stats_cache["key"])
+        return {"total": 90, "recent": [n, 50, 20]}
+
+    main.lifetime_stats = life
+    main.backfill_recent = lambda: {"count": 0, "mon": 0}
+    main._sync_with_log = lambda: None
+    main._stats_cache["key"] = ("old", 0)
+    main.on_sync_finished()
+    assert asked == [None]  # (what was read before the sync is thrown away)
+    road = [json.loads(s[s.index("onRoad(") + 7:-1]) for s in sent if "onRoad(" in s]
+    assert len(road) == 1 and road[0]["total"] == 90 and road[0]["days"][1] == 50 and road[0]["known"] == 40
+    del sent[:]
+    main.check_new_day()
+    assert sent == []  # the same day still
+    main.state.data["today"]["date"] = "2000-01-01"
+    main.check_new_day()
+    assert any("onRoad(" in s for s in sent) and main.state.data["today"]["date"] != "2000-01-01"
+
+
 def test_seeing_the_walk_once_is_remembered(main):
     saved = {}
     main.mw.addonManager.writeConfig = lambda n, c: saved.update(c)

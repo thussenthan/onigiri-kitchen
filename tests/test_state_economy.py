@@ -96,6 +96,17 @@ def test_guests_seated_at_the_end_of_the_day_leave_takeout(tmp_path):
     assert s.data["credited"]["2000-01-01"] == 0
 
 
+def test_guests_waiting_at_the_table_of_an_open_kitchen_are_not_paid_twice(tmp_path):
+    s = fresh(tmp_path)
+    s.kitchen_open = lambda: True
+    s.add_guest({"deck": "A", "kind": "regular"})
+    s.claim_guest()
+    s.data["serving"][0]["claimed"] -= 3600  # (seated all along: you went out for a long walk)
+    s.data["today"]["date"] = "2000-01-01"
+    s.roll_day()
+    assert len(s.data["serving"]) == 1 and s.data["takeout"]["count"] == 0 and s.data["mon"] == 0
+
+
 def test_someone_still_eating_as_the_day_turns_over_pays_for_themselves(tmp_path):
     s = fresh(tmp_path)
     s.add_guest({"deck": "A", "kind": "regular"})

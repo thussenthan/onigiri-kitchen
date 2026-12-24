@@ -371,6 +371,33 @@ def push_reviews() -> None:
     _eval_kitchen(f"window.OK && OK.onReviews({int(today.get('reviews', 0))}, {json.dumps(str(today.get('date') or ''))})")
 
 
+def push_road() -> None:
+    """All of what the world outside grows from, afresh: older days too, for after a sync or a new day."""
+    if _dialog is None:
+        return
+    today = state.data["today"]
+    reviews = int(today.get("reviews", 0))
+    life = lifetime_stats(reviews)
+    if life is None:
+        push_reviews()
+        return
+    road = {"total": int(life.get("total", 0) or 0), "days": life.get("recent", []), "known": cards_known(),
+            "today": reviews, "day": str(today.get("date") or "")}
+    _eval_kitchen(f"window.OK && OK.onRoad({json.dumps(road)})")
+
+
+def check_new_day() -> None:
+    """A kitchen left open past Anki's rollover: yesterday's lantern becomes yesterday's."""
+    try:
+        if state.path is None or mw.col is None or state.data["today"].get("date") == anki_today():
+            return
+        state.roll_day()
+        push_road()
+        _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
+    except Exception as e:
+        diag.error("new day", e)
+
+
 def on_undo(*_args: Any) -> None:
     # An undone review disappears from Anki's log, so re-count from it.
     _sync_with_log()
@@ -432,9 +459,10 @@ def on_sync_finished(*_args: Any) -> None:
     try:
         if state.path is None:
             return
+        _stats_cache["key"] = None  # (older days may have changed, even if today's count hasn't)
         got = backfill_recent()
         _sync_with_log()
-        push_reviews()
+        push_road()
         _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
         if got["count"]:
             tooltip(f"Reviews from your other device brought {got['count']} takeout guests ({got['mon']} 文).", period=4000)
@@ -581,6 +609,9 @@ class KitchenDialog(QDialog):
             head=head,
             context=self,
         )
+        self._day_timer = QTimer(self)  # (left open overnight, it notices the new day)
+        self._day_timer.timeout.connect(check_new_day)
+        self._day_timer.start(60000)
 
     def _on_bridge(self, message: str) -> Any:
         if not message.startswith(CMD_PREFIX):
@@ -1732,8 +1763,10 @@ def menu_bonus(guest: Dict[str, Any]) -> int:
 # --------------------------------------------------------------------- setup
 def on_profile_open() -> None:
     onigiri_link.hide_progress_popups(lambda: bool(conf().get("onigiri_progress_popups", False)))
+    _stats_cache["key"] = None  # (another profile's reviews)
     state.load()
     state.menu_bonus = menu_bonus
+    state.kitchen_open = lambda: _dialog is not None
     try:
         diag.log(f"Onigiri Kitchen {VERSION}; Onigiri: {onigiri_link.health()}")  # (so a bug report shows what could be read)
     except Exception:

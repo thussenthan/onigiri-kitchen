@@ -1684,6 +1684,20 @@
       while (days[b + 1]) b++;
       return { length: b - a + 1, now: a === 0 || (a === 1 && !days[0]), nth: b - i + 1 };
     }
+    // Writing out a date is slow, so each is kept until the day turns over. The day is Anki's
+    // own (it begins at the hour you've set there), the one the lanterns are counted by.
+    let dates = {};
+    let datesFor = null;
+    function dateOf(i) {
+      const day = K.today();
+      if (day !== datesFor) { dates = {}; datesFor = day; }
+      if (!dates[i]) {
+        const [y, m, d] = (day || '').split('-').map(Number);
+        const t = d ? new Date(y, m - 1, d - i, 12) : new Date(Date.now() - i * 864e5 - 4 * 36e5);
+        dates[i] = i === 0 ? 'Today' : i === 1 ? 'Yesterday' : t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      }
+      return dates[i];
+    }
     function drawDays() {
       const days = K.days();
       const oy = Math.round(camAlt);
@@ -1694,7 +1708,7 @@
         if (x < -30 || x > W + 10) return;
         const y = 178 + oy + Math.round(curve(x) * 0.4);
         const c = chainAt(days, i);
-        const date = i === 0 ? 'Today' : i === 1 ? 'Yesterday' : new Date(Date.now() - i * 864e5 - 4 * 36e5).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        const date = dateOf(i);
         // the cord to the day before
         if (n && days[i + 1]) for (let k = 4; k < DAY_GAP - 3; k++) R(x + k, y - 9 + Math.round(Math.sin(((k - 4) / (DAY_GAP - 7)) * Math.PI) * 3), 1, 1, RED);
         if (n) {

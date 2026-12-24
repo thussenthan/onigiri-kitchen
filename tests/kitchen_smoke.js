@@ -271,6 +271,19 @@ async function main() {
     return { t0, t1: trees(), d0, d1: window.OK_INIT.studyDays.slice(0, 4) };
   });
   check(night.t1 >= night.t0 && night.d1[0] === 1 && night.d1[1] === 0 && night.d1[2] === 900, `outside: a new day went wrong ${JSON.stringify(night)}`);
+  // a sync sends it all afresh, and the lanterns are dated by Anki's own day, whatever the clock says
+  const dated = await page.evaluate(() => {
+    window.OK.onRoad({ total: 5000, days: [3, 50, 20, 9], known: 400, today: 3, day: '2031-03-02' });
+    window.OKD.OUT.jumpTo(100, 0); window.OKD.hitAt(0, 0);
+    const label = window.OKD.regions().map((r) => r.label).find((l) => /· 20 reviews/.test(l)) || '';
+    return { label, want: new Date(2031, 1, 28).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), marks: window.OKD.OUT.summary().marks };
+  });
+  check(dated.label.includes(dated.want) && dated.marks === 7, `outside: after a sync ${JSON.stringify(dated)}`);
+  // the on-screen arrows work from the keyboard too
+  await page.focus('#ok-out [data-go="up"]');
+  await page.keyboard.down('Enter');
+  await page.waitForFunction(() => window.OKD.OUT.me.alt > 5, null, { timeout: 8000 }).catch(() => problems.push('outside: holding Enter on the Fly button did not fly'));
+  await page.keyboard.up('Enter');
   await page.focus('#ok-canvas');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.OKD.scene() === 'in', null, { timeout: 8000 }).catch(() => problems.push('outside: Esc did not go back in'));
@@ -320,6 +333,7 @@ async function main() {
     process.exit(1);
   }
   console.log('kitchen page runs: guests claimed and paid, panels open, no script errors');
+  process.exit(0); // (a connection the browser left open must not keep the test waiting)
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

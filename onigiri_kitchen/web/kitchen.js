@@ -5311,7 +5311,7 @@
     // your own pet first, then everyone else who lives here
     companions: () => (pet.species ? [PET_SHOP[pet.species]] : []).concat(residents.map((a) => a.id)),
     FOREST, FOREST_STEPS, forestSize,
-    reviews: reviewsNow, known: () => INIT.cardsKnown || 0, days: () => INIT.studyDays || [],
+    reviews: reviewsNow, today: () => reviewsDay, known: () => INIT.cardsKnown || 0, days: () => INIT.studyDays || [],
     waiting: () => S.guestsWaiting || 0, shopName: onigiri.name || 'Onigiri Kitchen',
     raining: () => raining, hour: sunHour, night: () => { const h = sunHour(); return h < 5.5 || h >= 19.5; },
     lanternsOn: () => lanternsOn, curtainsShut: () => curtainsShut, doorShut: () => doorShut,
@@ -5423,7 +5423,12 @@
     const go = b.dataset.go;
     const up = () => OUT && OUT.press(go, false);
     b.addEventListener('pointerdown', (e) => { if (!OUT) return; e.preventDefault(); b.setPointerCapture(e.pointerId); OUT.press(go, true); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => b.addEventListener(n, up));
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach((n) => b.addEventListener(n, up));
+    // held with Enter or Space, or pressed once by a screen reader
+    const key = (e) => e.key === 'Enter' || e.key === ' ';
+    b.addEventListener('keydown', (e) => { if (!OUT || !key(e)) return; e.preventDefault(); if (!e.repeat) OUT.press(go, true); });
+    b.addEventListener('keyup', (e) => { if (key(e)) { e.preventDefault(); up(); } });
+    b.addEventListener('click', (e) => { if (OUT && e.detail === 0) { OUT.press(go, true); setTimeout(up, 600); } });
   });
 
   const SHORTCUTS = [
@@ -7102,6 +7107,17 @@
       updateStatus();
     },
     // reviews done today, as you do them: what grows outside keeps up
+    // the lot, afresh: after a sync (older days may have changed) or when a new day begins
+    onRoad(r) {
+      INIT.reviewsTotal = r.total;
+      INIT.studyDays = r.days;
+      INIT.cardsKnown = r.known;
+      reviewsToday0 = r.today;
+      reviewsSince = 0;
+      reviewsBefore = 0;
+      if (r.day) reviewsDay = r.day;
+      S.today = Object.assign({}, S.today, { reviews: r.today });
+    },
     onReviews(n, day) {
       const was = S.today.reviews || 0;
       if (!INIT.studyDays) INIT.studyDays = [];

@@ -198,7 +198,7 @@ CHANGELOG.md          what changed in each release
 
 CI (GitHub Actions) runs all of that on every push, and the Anki check against the oldest (23.10) and newest Anki.
 Locally: `pip install pytest && python -m pytest tests && python -m pytest tests_main`, then
-`npx eslint onigiri_kitchen/web tests/*.js` `node tests/stats_smoke.js` and `node tests/sun_check.js`.
+`npx eslint onigiri_kitchen/web tests/*.js`, `node tests/stats_smoke.js` and `node tests/sun_check.js`.
 
 Preview the kitchen in a browser (Anki loads scripts in `<head>`, and the preview reproduces that):
 

@@ -16,7 +16,7 @@ The world outside (散歩道).
 - **Fireworks.** Set some off from the stand by the shop. On days you reach your daily goal they go up by themselves after dark.
 - **The window and doorway show the same world:** the same trees, landmarks, lanterns, season, weather and time of day. Everything is still drawn in code.
 - **Seasons for either hemisphere.** A new Seasons setting: in the southern hemisphere, December is summer, outside and in the window.
-- **Days get shorter and longer.** Sunrise and sunset follow the date: dark by about 5:40 pm in December, 9:30 pm in June (or the other way round in the south). The sky, the lanterns and the day-and-night theme all go by it.
+- **Days get shorter and longer.** Sunrise and sunset follow the date: dark by about 5:40 pm in December, 9:30 pm in June where clocks go forward (or the other way round in the south). The sky, the lanterns and the day-and-night theme all go by it.
 - To shut the door for the night, click the 営業中 sign beside it (or the edge of the door), since the doorway now leads outside.
 
 ## 1.12.3

@@ -383,6 +383,7 @@ class KitchenState:
         # Extra tip for what a guest orders (rarer Onigiri specials pay more);
         # set by main.py, used when guests are served in bulk or take out.
         self.menu_bonus: Optional[Any] = None
+        self.kitchen_open: Any = lambda: False  # (set by main.py)
 
     # ------------------------------------------------------------------ io
     def load(self) -> None:
@@ -497,9 +498,10 @@ class KitchenState:
         # Yesterday's guests go home with takeout, tips still count (so do any
         # who were seated but hadn't paid yet).
         # A meal lasts well under a minute: anyone seated for longer is from a window
-        # that closed. (Someone still eating as the day turns over pays for themselves.)
+        # that closed. (Someone still eating as the day turns over pays for themselves. So does
+        # everyone in an open kitchen: they wait at the table while you're out for a walk.)
         seated = self.data.get("serving") or []
-        stale = [g for g in seated if time.time() - float(g.get("claimed", 0)) > 300]
+        stale = [] if self.kitchen_open() else [g for g in seated if time.time() - float(g.get("claimed", 0)) > 300]
         leftover = stale + (self.data.get("guests") or [])
         prev = self.data["today"].get("date")
         if prev:
