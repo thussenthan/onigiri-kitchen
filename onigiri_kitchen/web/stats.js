@@ -777,8 +777,7 @@
   function applyTheme() {
     if (ANKI_DARK === null) ANKI_DARK = document.body.classList.contains('nightMode') || document.documentElement.classList.contains('night-mode');
     const mode = D.themeMode || 'anki';
-    const h = new Date().getHours() + new Date().getMinutes() / 60;
-    const dark = mode === 'dark' || (mode === 'auto' && (h < 5.5 || h >= 19.5)) || (mode === 'anki' && ANKI_DARK);
+    const dark = mode === 'dark' || (mode === 'auto' && window.OKSun.isNight(window.OKSun.now(D.south))) || (mode === 'anki' && ANKI_DARK);
     document.body.classList.toggle('nightMode', dark);
     document.body.classList.toggle('night_mode', dark);
     document.documentElement.classList.toggle('night-mode', dark);

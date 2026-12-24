@@ -16,7 +16,7 @@ break, nothing that gets sick or dies.
 ## Features
 
 - **A living pixel restaurant.** Click Onigiri's restaurant widget and your restaurant opens: lanterns,
-  noren curtain in your restaurant's theme colour, and a window onto Mt. Fuji that follows your real clock
+  noren curtain in your restaurant's theme colour, and a window onto Mt. Fuji that follows your real clock (dark early in winter, late in summer)
   and the season. At bedtime, draw the curtains and slide the door shut. Everything is drawn in code, with no image files.
 - **Make it yours.** Ten interior styles that match your Onigiri restaurant (café, pâtisserie, tea house, space station and more),
   colours for the walls, floor, tables and cushions, and eleven chef outfits. Anything that goes with a restaurant you own in Onigiri is free.
@@ -38,7 +38,16 @@ break, nothing that gets sick or dies.
 - **Study in one big batch, catch up later.** There's no limit on waiting guests. After a big session, tap
   急 Serve faster to serve everyone at 4×, and tap it again to collect every tip at once. Guests last until Anki's day rolls over, and anyone
   still waiting then takes takeout and still leaves a tip.
-- **A forest outside the window, and a bonsai that grows.** Japanese trees (pine, maple, cedar, sakura, bamboo, ginkgo) are planted along the road as your all-time review count climbs, and follow the seasons. The bonsai grows for most of a year from the day you buy it.
+- **A world outside the door (散歩道).** Click the open doorway (or press O) and go for a walk on a road that loops back to your own shop.
+  Every card you've ever reviewed grows it: trees, animals and 17 landmarks, from Jizō statues to a castle. Each paper lantern on the road is a day
+  you studied, with days in a row tied together by a red cord, and there's a star for every 20 cards you know by heart. You stroll by yourself, or use the
+  arrow keys; hold ↑ to fly up through the clouds to space. While you fly, click the open sky to launch a firework (it pushes you back a little), or a spot on the round map to drift there. The window shows the same trees, season, weather and hour
+  (there's a setting for southern-hemisphere seasons).
+
+  ![Out for a walk](docs/outside.png)
+
+  ![Up in space](docs/space.png)
+- **A bonsai that grows.** The bonsai grows for most of a year from the day you buy it.
 - **Pomodoro timer.** One dango per focus session. When a break starts, the restaurant opens. When the
   break ends, you get a gentle nudge back to your cards. Long breaks are festival nights with fireworks.
   A small dango timer sits in the corner of Anki's main screens; while you study it also shows about how long the
@@ -189,7 +198,7 @@ CHANGELOG.md          what changed in each release
 
 CI (GitHub Actions) runs all of that on every push, and the Anki check against the oldest (23.10) and newest Anki.
 Locally: `pip install pytest && python -m pytest tests && python -m pytest tests_main`, then
-`npx eslint onigiri_kitchen/web tests/*.js` and `node tests/stats_smoke.js`.
+`npx eslint onigiri_kitchen/web tests/*.js` `node tests/stats_smoke.js` and `node tests/sun_check.js`.
 
 Preview the kitchen in a browser (Anki loads scripts in `<head>`, and the preview reproduces that):
 

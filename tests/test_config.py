@@ -23,7 +23,7 @@ def test_config_json_matches_the_defaults_in_main():
 
 def test_every_setting_is_described_in_config_md():
     doc = (ADDON / "config.md").read_text(encoding="utf-8")
-    internal = {"last_pet", "radio_on", "shop_closed", "shut_for_night"}  # (remembered by the kitchen itself)
+    internal = {"last_pet", "radio_on", "shop_closed", "shut_for_night", "seen_outside", "show_map"}  # (remembered by the kitchen itself)
     missing = [k for k in default_conf() if k not in internal and f"`{k}`" not in doc]
     assert not missing, f"not in config.md: {missing}"
 

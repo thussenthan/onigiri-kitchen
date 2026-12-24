@@ -21,10 +21,13 @@
     "pause_focus_when_idle": true,
     "idle_pause_minutes": 2,
     "clock_style": "analog",
+    "hemisphere": "north",
     "theme_mode": "anki",
     "last_pet": "",
     "radio_on": false,
     "shop_closed": [],
     "shut_for_night": "",
+    "seen_outside": false,
+    "show_map": true,
     "onigiri_progress_popups": false
 }

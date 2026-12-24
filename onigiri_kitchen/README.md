@@ -38,6 +38,10 @@ restaurant's name, level and theme colour. Without it, the kitchen still works o
 - **Things to click:** the chef makes onigiri for the tray, your pet enjoys being petted,
   the menu tags play koto notes, the window calls a sparrow, and the lanterns switch
   on and off. The window follows your real clock and the season.
+- **Go outside:** click the open doorway or press O. The road outside grows with every card you've ever
+  reviewed, each lantern is a day you studied, and each star stands for 20 cards you know by heart. ← → walk,
+  hold ↑ to fly, ↓ comes down or sits, Enter greets what's near, Esc goes back in. While you fly, click the open sky to launch a firework (it pushes you back a little), or a spot on the round map to drift there. To shut the door
+  for the night, click the sign beside it.
 
 ## Pets, candles & confetti
 

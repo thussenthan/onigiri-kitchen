@@ -31,6 +31,19 @@
     <div id="ok-bubble" class="ok-bubble" hidden></div>
     <div id="ok-tip" class="ok-tip" hidden></div>
     <div id="ok-toast" class="ok-toast" hidden></div>
+    <div id="ok-out" class="ok-out" hidden>
+      <div class="ok-out-place" id="ok-out-place"></div>
+      <div class="ok-out-pad" role="group" aria-label="Walk and fly">
+        <button data-go="left" title="Walk left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5v14L6 12z" fill="currentColor"/></svg></button>
+        <button data-go="down" title="Come down, or sit" aria-label="Come down, or sit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14L12 18z" fill="currentColor"/></svg></button>
+        <button data-go="up" title="Fly" aria-label="Fly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15.5h14L12 6z" fill="currentColor"/></svg></button>
+        <button data-go="right" title="Walk right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14L18 12z" fill="currentColor"/></svg></button>
+        <button id="ok-out-mapbtn" title="Show or hide the map" aria-label="Map" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="ok-out-card" id="ok-out-card">
+        <canvas id="ok-out-map" width="84" height="84" role="img" aria-label="Map of the road and the sky"></canvas>
+      </div>
+    </div>
   </main>
 
   <footer id="ok-foot">
@@ -45,6 +58,7 @@
     <div class="ok-status" id="ok-status" role="status" aria-live="polite"></div>
     <div class="ok-foot-btns">
       <button class="ok-foot-btn ok-rush" id="ok-b-rush" hidden><span class="jp">急</span> Serve faster</button>
+      <button class="ok-foot-btn" id="ok-b-out"><span class="jp">外</span> Outside</button>
       <button class="ok-foot-btn" id="ok-b-pet"><span class="jp" id="ok-pet-jp">猫</span> <span id="ok-pet-label">Pet</span></button>
       <button class="ok-foot-btn" id="ok-b-decor"><span class="jp">店</span> Shop</button>
       <button class="ok-foot-btn" id="ok-b-stats"><span class="jp">統計</span> Stats</button>
@@ -137,6 +151,10 @@
         <option value="auto">Day &amp; night (your clock)</option>
         <option value="light">Always light</option>
         <option value="dark">Always dark</option>
+      </select></span></label>
+      <label>Seasons <span><select name="hemisphere">
+        <option value="north">Northern hemisphere</option>
+        <option value="south">Southern hemisphere</option>
       </select></span></label>
       <label>Volume <span><input type="range" name="volume" min="0" max="1" step="0.05"></span></label>
       <div class="ok-report">

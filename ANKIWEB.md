@@ -35,7 +35,7 @@ You study, guests arrive. You take a break, you get to enjoy them.
 - **Your shop pet.** A gentle virtual pet. Studying feeds it, and it grows with total study days (never streaks), develops a personality, learns tricks and brings you gifts. Caring for it unlocks accessories, a happy-pet tip bonus, rare keepsakes and a treasure shelf. It can't get sick, run away or die.
 - **The shop.** Guests tip in mon. Spend it on a bonsai, wind chime, maneki-neko, daruma (4 focus sessions in a day grants its wish: +30 mon), goldfish and more. Some items unlock at higher restaurant levels (without Onigiri, you level up every 3 days you study). Puffle owners also get puffle colours, an igloo lamp and penguins strolling past the window.
 - **More pets:** milestone buys that move in, each with a perk. A rabbit, a black cat, a shiba, a fox, a tanuki and a crane. Tap the bed to tuck everyone in; it grows with every pet.
-- **A forest outside your window.** Pines, maples, cedars, sakura, bamboo and ginkgo trees line the road, one more for each milestone of cards you review (from 200 up to 100,000), and they follow the seasons, with Mount Fuji peering over them. The bonsai on the floor grows for most of a year from the day you buy it.
+- **A world outside your door.** Click the open doorway and go for a walk on a road that loops back to your shop. Every card you've ever reviewed grows it: trees, animals and 17 landmarks, from Jizō statues at 100 reviews to a castle at 100,000. Each paper lantern is a day you studied (days in a row are tied together with a red cord), and there's a star for every 20 cards you know by heart. You stroll by yourself or use the arrow keys, and holding ↑ flies you through the clouds, past the aurora and up to the moon. While you fly, click the open sky to launch a firework (it pushes you back a little), or a spot on the round map to drift there. It follows the seasons, your clock and the weather, and the window shows the same trees. The bonsai on the floor grows for most of a year from the day you buy it.
 - **A real-time clock:** a wooden wall clock, or tap it for a flip clock.
 - **Candles on the tables and a green and red pair on the shelf:** click one to light or snuff it. Lanterns and candles light themselves at dusk and go out at dawn.
 - **Confetti and sakura petals** when you finish a deck: 紙吹雪 bursts in from the sides and petals drift down over the "Congratulations" screen, with a little fanfare.
@@ -44,11 +44,15 @@ You study, guests arrive. You take a break, you get to enjoy them.
 - **Several pets, your pick.** Adopt more than one and flip between them on the Pets card: each has its own care, keepsakes and food dish. A hungry pet shows a thought bubble with the food it wants; tap it to feed. You're told when something unlocks by itself (Specials Book rewards, pet accessories, new shop items). **Collect all** is on the home-screen widget too, and unsaved settings ask before they're lost.
 - **Your kitchen is safe.** It's backed up every day, a save that can't be read is never overwritten, and ⚙ has Back up and Restore buttons for moving it to another computer.
 - **A postcard of your restaurant:** the envelope button makes a picture of the kitchen as it is right now, with your level, guests served and pets, to save or copy. Nothing is uploaded.
-- **Keyboard friendly:** Tab to the picture, arrow keys choose, Enter taps; plain letters open the shop (S), pets (P), stats (T) and the focus timer (F), and ? lists them. Anki's own shortcuts are never taken.
+- **Keyboard friendly:** Tab to the picture, arrow keys choose, Enter taps; plain letters go outside (O) and open the shop (S), pets (P), stats (T) and the focus timer (F), and ? lists them. Anki's own shortcuts are never taken.
 - **A guided tour** the first time you open it, and a **目安箱 suggestion box** for ideas and bug reports.
 - **Matches your Onigiri theme:** your colours, font and dark mode, or light by day and dark at night by your clock.
 
 ![Night and festival](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/night.png)
+
+![Out for a walk](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/outside.png)
+
+![Up in space](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/space.png)
 
 ![Make it yours](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/styles.png)
 

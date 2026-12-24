@@ -324,8 +324,8 @@ class Pet:
         if name:
             self.d["name"] = name
 
-    def maybe_gift(self) -> Optional[Dict[str, Any]]:
-        """Occasionally, a happy, fed pet brings you something."""
+    def maybe_gift(self, south: bool = False) -> Optional[Dict[str, Any]]:
+        """Occasionally, a happy, fed pet brings you something. `south`: the seasons are half a year on."""
         self.tick()
         now = time.time()
         if now - float(self.d.get("last_gift", 0)) < GIFT_COOLDOWN:
@@ -336,6 +336,8 @@ class Pet:
             self.d["last_gift"] = int(now - GIFT_COOLDOWN / 2)  # try again in an hour
             return None
         month = datetime.now().month
+        if south:
+            month = (month + 5) % 12 + 1
         pool = [g for g in GIFTS if not (g["id"] == "momiji" and month not in (9, 10, 11))
                 and not (g["id"] == "hanabira" and month not in (3, 4, 5))]
         if float(self.d.get("love", 0)) >= 90 and random.random() < RARE_CHANCE:

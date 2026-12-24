@@ -2,6 +2,23 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.13.0
+
+The world outside (散歩道).
+
+- **Go out for a walk.** Click the open doorway, the new 外 Outside button, or press **O**. You stroll by yourself along a road that loops round to your own shop, with your pets behind you. **← →** walk, **↓** sits, **Enter** greets whatever is nearest, **Esc** goes back in; there are on-screen arrows too. Nothing pops up as you pass: click a thing and it moves and shows its name. The restaurant waits while you're out, so no guest or tip is lost.
+- **It grows with every card you've ever reviewed.** Trees are planted as your all-time count climbs, start small and grow up, and new kinds join over time (17 in all, from pines and cherries to persimmons, pampas grass and clipped bushes). Garden pieces fill the gaps (mossy rocks, a water basin, a wayside shrine, and one that changes with the season), animals move in (9 kinds), and 17 landmarks arrive one by one, from Jizō statues at 100 reviews to a castle at 100,000 and a golden pavilion at 150,000. The signpost by the shop says what's next.
+- **A lantern for every day.** Paper lanterns along the road are your last 140 days, today's nearest the shop. Days in a row are tied together with a red cord. A day off is a mossy stone, and the lanterns you've lit stay lit.
+- **The stars mean something.** One for every 20 cards you know by heart (Anki's mature cards), and six constellations that join up as you learn more.
+- **Fly.** Hold **↑** for the steam jetpack: past kites and cranes, through the sea of clouds beside Fuji, up to the aurora, orbit and the moon. There's plenty to find on the way, and shooting stars to wish on.
+- **A map.** While you fly, a little round planet in the bottom right corner shows the whole loop and who's up there, with you at the top. Click a spot and you drift there by yourself. The map button folds it away.
+- **Fireworks in flight.** Click the open sky while you fly and a firework shoots off that way and bursts. You and the shell push off each other, so it nudges you back: low down the air soon stops you, in space you drift on. They open as rings, flowers, hearts and golden willows, and once in a while as an onigiri.
+- **Fireworks.** Set some off from the stand by the shop. On days you reach your daily goal they go up by themselves after dark.
+- **The window and doorway show the same world:** the same trees, landmarks, lanterns, season, weather and time of day. Everything is still drawn in code.
+- **Seasons for either hemisphere.** A new Seasons setting: in the southern hemisphere, December is summer, outside and in the window.
+- **Days get shorter and longer.** Sunrise and sunset follow the date: dark by about 5:40 pm in December, 9:30 pm in June (or the other way round in the south). The sky, the lanterns and the day-and-night theme all go by it.
+- To shut the door for the night, click the 営業中 sign beside it (or the edge of the door), since the doorway now leads outside.
+
 ## 1.12.3
 
 - **Turn time left on or off in Settings.** A new checkbox, "Show the time left on the dango timer", sits under the timer options. Unticking it clears the time from the chip straight away.

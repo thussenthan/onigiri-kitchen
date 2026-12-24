@@ -32,7 +32,7 @@ jobs:
           for f in onigiri_kitchen/web/*.js; do node --check "$f"; done
           npx --yes eslint@9.14.0 --no-warn-ignored onigiri_kitchen/web tests/*.js
       - name: Stats pages render
-        run: node tests/stats_smoke.js
+        run: node tests/stats_smoke.js && node tests/sun_check.js
       - name: The kitchen page runs in a real browser
         run: |
           python dev/make_preview.py

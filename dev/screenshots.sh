@@ -19,6 +19,10 @@ shot pet 1000 655 "$BASE/anki_order.html?hour=15&rain=0&clean=1&species=puffle&p
 shot shop 1000 655 "$BASE/anki_order.html?hour=15&rain=0&clean=1&species=cat&stage=2&mon=5200&owned=$DECOR,puffle,usagi&puffle=green&puffles=green&noanim=1&guests=0&panel=ok-b-decor"
 shot styles 1000 655 "$BASE/anki_order.html?hour=16&rain=0&clean=1&species=cat&stage=2&owned=$DECOR,poster,denshoku,coffee,cakestand,aiseki&theme=coffee_co&floor=patisserie&tcushions=onigiri&outfit=barista&guests=6&ff=14&noanim=1"
 shot menu 1000 655 "$BASE/anki_order.html?hour=15&rain=0&clean=1&species=cat&stage=2&owned=$DECOR,shinagaki&noanim=1&guests=0&js=OKD.openOshinagaki()"
+# out through the door, along to a spot (x, height), and a second of walking (stepped by hand: headless Chrome barely animates)
+walk() { echo "setTimeout(()=>{OKD.goOut(true);OKD.step(30);OKD.OUT.jumpTo($1,$2);OKD.step(30);OKD.hitAt(0,0)},900)"; }
+shot outside 1000 655 "$BASE/anki_order.html?hour=10&season=spring&rain=0&clean=1&species=cat&stage=2&owned=$DECOR,usagi,shiba&trees=30000&guests=0&noanim=1&js=$(walk 740 0)"
+shot space 1000 655 "$BASE/anki_order.html?hour=21&night=1&season=autumn&rain=0&clean=1&species=puffle&puffle=blue&stage=2&owned=$DECOR,usagi&trees=30000&known=9000&guests=0&noanim=1&js=$(walk 1100 2960)"
 shot confetti 1400 815 "$BASE/celebrate.html?t=0&el=1.4&banner=1" 1 # caught up 1.4 s in, petals and all
 shot stats 1000 1100 "$BASE/stats_order.html?page=rev"
 shot widget 1000 560 "$BASE/widget.html?at=2&hour=11"

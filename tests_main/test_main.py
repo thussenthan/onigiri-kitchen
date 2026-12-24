@@ -114,3 +114,64 @@ def test_room_styles_and_outfits_go_through_the_kitchen_commands(main, monkeypat
     main.state.data["mon"] = 150
     r = cmd(main, "tint", json.dumps({"part": "floor", "tint": "matcha"}))
     assert r["ok"] and r["state"]["roomTint"]["floor"] == "matcha" and r["state"]["tints"] == ["matcha"]
+
+
+def test_the_lanterns_outside_go_back_to_the_first_study_day(main):
+    # today (day 99999) nothing yet, two days in a row, a day off, then the first day ever
+    assert main.recent_days([(99995, 12), (99997, 30), (99998, 5)]) == [0, 5, 30, 0, 12]
+    assert main.recent_days([]) == []
+    assert len(main.recent_days([(99000, 1), (99999, 2)])) == main.ROAD_DAYS
+
+
+def test_an_open_kitchen_hears_about_each_review(main):
+    sent = []
+    main._eval_kitchen = sent.append
+    main.state.data["today"]["reviews"] = 7
+    main.push_reviews()
+    assert sent == [f"window.OK && OK.onReviews(7, {json.dumps(main.state.data['today']['date'])})"]
+
+
+def test_seeing_the_walk_once_is_remembered(main):
+    saved = {}
+    main.mw.addonManager.writeConfig = lambda n, c: saved.update(c)
+    main.write_conf({"seen_outside": True})
+    assert saved["seen_outside"] is True
+
+
+def test_the_hemisphere_setting_only_takes_north_or_south(main):
+    saved = {}
+    main.mw.addonManager.writeConfig = lambda n, c: saved.update(c)
+    main.write_conf({"hemisphere": "south"})
+    assert saved["hemisphere"] == "south"
+    saved.clear()
+    main.write_conf({"hemisphere": "east"})
+    assert saved["hemisphere"] in ("north", "south")
+
+
+def test_seasonal_keepsakes_follow_the_hemisphere(main):
+    import random
+    from datetime import datetime as real
+
+    petmod = main.petmod
+
+    class October:
+        @staticmethod
+        def now():
+            return real(2026, 10, 15)  # autumn in the north, spring in the south
+
+    def pools(south):
+        seen = []
+        pet = object.__new__(petmod.Pet)
+        pet.d = {"love": 60, "tummy": 60, "last_gift": 0, "gifts": {}}
+        pet.tick = lambda: None
+        pet.check_set_bonus = lambda: False
+        keep = petmod.datetime, random.random, random.choice
+        petmod.datetime, random.random, random.choice = October, (lambda: 0.1), (lambda p: seen.append([g["id"] for g in p]) or p[0] if isinstance(p[0], dict) else p[0])
+        try:
+            pet.maybe_gift(south)
+        finally:
+            petmod.datetime, random.random, random.choice = keep
+        return seen[0]
+
+    assert "momiji" in pools(False) and "hanabira" not in pools(False)
+    assert "hanabira" in pools(True) and "momiji" not in pools(True)

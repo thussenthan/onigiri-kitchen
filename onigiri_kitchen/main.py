@@ -25,10 +25,13 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.12.3"
+VERSION = "1.13.0"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.13.0": ["Go outside! Click the open doorway (or press O) for a walk along a road that grows with every card you've ever reviewed. Hold ↑ to fly, all the way up to the moon, and click the open sky up there to launch a firework.",
+               "Each lantern on the road is a day you studied, and each star stands for 20 cards you know by heart.",
+               "To shut the door for the night, click the sign beside it."],
     "1.12.3": ["You can turn the time left on the dango timer on or off in Settings."],
     "1.12.2": ["Time left no longer runs long: it leaves out sibling cards Anki buries, and counts only real study time (a pause over 30 seconds is a break)."],
     "1.12.1": ["Time left is much closer to the clock now: it goes by how long your answers really take, and counts every card still in its learning steps today.",
@@ -61,6 +64,7 @@ DEFAULT_CONF: Dict[str, Any] = {
     "auto_start_next_focus": False,
     "endless_focus": False,
     "clock_style": "analog",
+    "hemisphere": "north",  # north or south: which way round the seasons go
     "theme_mode": "anki",  # anki, auto (light by day, dark at night), light or dark
     "widget_click_opens_kitchen": True,
     "show_timer_chip": True,
@@ -78,6 +82,8 @@ DEFAULT_CONF: Dict[str, Any] = {
     "radio_on": False,  # the shelf radio, if you left it playing
     "shop_closed": [],  # shop sections you folded away
     "shut_for_night": "",  # curtains/door you closed, and which night (they open at dawn)
+    "seen_outside": False,  # the walk outside has shown you its keys once
+    "show_map": True,  # the little map outside (its button folds it away)
     "onigiri_progress_popups": False,  # Onigiri's "Daily Special: 25% / 50% / 75% complete" pop-ups
 }
 
@@ -120,6 +126,8 @@ def write_conf(updates: Dict[str, Any]) -> None:
             elif isinstance(default, float):
                 value = float(value)
             elif key == "clock_style" and value not in ("analog", "flip"):
+                continue
+            elif key == "hemisphere" and value not in ("north", "south"):
                 continue
             elif key == "theme_mode" and value not in ("anki", "auto", "light", "dark"):
                 continue
@@ -345,6 +353,7 @@ def on_answer(reviewer: Reviewer, card: Any, ease: int) -> None:
         name = state.pet.d.get("name", "Tama")
         tooltip(f"🐾 {name} grew up! Now a {stage['jp']} {stage['name']}.", period=3000)
         _eval_kitchen(f"window.OK && OK.onPet({json.dumps(state.pet.snapshot())}, true, {json.dumps(state.pet_snapshots())})")
+    push_reviews()
     if new_guest:
         _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
 
@@ -356,10 +365,17 @@ def _sync_with_log() -> None:
         state.sync_today(counts[0], conf().get("reviews_per_guest", 10), counts[1])
 
 
+def push_reviews() -> None:
+    """An open kitchen's world outside grows as you review."""
+    today = state.data["today"]  # (which day it is too: a kitchen left open overnight starts a new lantern)
+    _eval_kitchen(f"window.OK && OK.onReviews({int(today.get('reviews', 0))}, {json.dumps(str(today.get('date') or ''))})")
+
+
 def on_undo(*_args: Any) -> None:
     # An undone review disappears from Anki's log, so re-count from it.
     _sync_with_log()
     push_chip_left()
+    push_reviews()
     _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
 
 
@@ -418,6 +434,7 @@ def on_sync_finished(*_args: Any) -> None:
             return
         got = backfill_recent()
         _sync_with_log()
+        push_reviews()
         _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
         if got["count"]:
             tooltip(f"Reviews from your other device brought {got['count']} takeout guests ({got['mon']} 文).", period=4000)
@@ -505,7 +522,9 @@ def init_payload(reason: str = "") -> Dict[str, Any]:
         "newRewards": new_rewards,
         "goalParty": goal_party,
         "state": state.snapshot(),
-        "reviewsTotal": int((lifetime_stats(int(today.get("reviews", 0))) or {}).get("total", 0) or 0),  # the forest outside the window grows with it
+        "reviewsTotal": int((lifetime_stats(int(today.get("reviews", 0))) or {}).get("total", 0) or 0),  # the world outside grows with it
+        "studyDays": (lifetime_stats(int(today.get("reviews", 0))) or {}).get("recent", []),  # the lanterns along the road outside
+        "cardsKnown": cards_known(),  # the stars
         "takeout": state.pop_takeout(),
         "catalog": CATALOG,
         "roomStyles": ROOM_STYLES,
@@ -558,7 +577,7 @@ class KitchenDialog(QDialog):
         self.web.stdHtml(
             body,
             css=[f"{base}/kitchen.css"],
-            js=[f"{base}/sound.js", f"{base}/kitchen.js"],
+            js=[f"{base}/sound.js", f"{base}/sun.js", f"{base}/outdoors.js", f"{base}/kitchen.js"],
             head=head,
             context=self,
         )
@@ -821,7 +840,7 @@ def handle_kitchen_cmd(cmd: str, arg: str, dialog: Optional[KitchenDialog]) -> A
         kind, _, species = arg.partition("@")  # "feed@puffle": which of your pets
         return state.pet_action(kind, species or None)
     if cmd == "petgift":
-        gift = state.pet_gift(arg or None)
+        gift = state.pet_gift(arg or None, conf().get("hemisphere") == "south")
         return {"gift": gift, "pet": state.pet.snapshot(), "pets": state.pet_snapshots(), "state": state.snapshot()}
     if cmd == "petname":
         try:
@@ -973,6 +992,26 @@ def handle_kitchen_cmd(cmd: str, arg: str, dialog: Optional[KitchenDialog]) -> A
 
 # --------------------------------------------------- Onigiri home-screen widget
 _stats_cache: Dict[str, Any] = {"key": None, "value": None}
+ROAD_DAYS = 140  # how many days back the lanterns along the road outside go (one lantern a day)
+
+
+def cards_known() -> int:
+    """Cards known by heart (Anki calls them mature: 21 days or more between reviews)."""
+    try:
+        return int(mw.col.db.scalar("select count() from cards where type = 2 and ivl >= 21") or 0)
+    except Exception as e:
+        diag.error("couldn't count mature cards", e)
+        return 0
+
+
+def recent_days(rows: List[Any]) -> List[int]:
+    """Reviews on each of the last ROAD_DAYS Anki days, today first, going back no
+    further than the first day ever studied. `rows` is (day, reviews); today is day 99999."""
+    by_day = {int(d): int(c) for d, c in rows}
+    if not by_day:
+        return []
+    first = max(min(by_day), 100000 - ROAD_DAYS)
+    return [by_day.get(d, 0) for d in range(99999, first - 1, -1)]
 
 
 def lifetime_stats(today_total: int) -> Optional[Dict[str, Any]]:
@@ -1018,6 +1057,7 @@ def lifetime_stats(today_total: int) -> Optional[Dict[str, Any]]:
         "retention30": retention30,
         "total": total,
         "days": days,
+        "recent": recent_days(rows),
         "average": round(total / days) if days else 0,
         # share of the last 30 Anki days (today is index 99999) with a review
         "monthPct": round(100 * sum(1 for d, _ in rows if d >= 99970) / 30),
@@ -1163,6 +1203,7 @@ def stats_payload(heavy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         "kitchen": _kitchen_stats(),
         "studyToday": study_today(),
         "themeMode": conf().get("theme_mode", "anki"),
+        "south": conf().get("hemisphere") == "south",
         "fsrs": fsrs,  # (ease factors mean nothing under FSRS)
         "version": VERSION,
     }
@@ -1207,7 +1248,7 @@ class StatsDialog(QDialog):
             return
         base = f"/_addons/{PACKAGE}/web"
         head = onigiri_link.theme_css() + "<script>window.OKS = " + _script_json(payload) + ";</script>"
-        self.web.stdHtml(_read_web("stats.html"), css=[f"{base}/stats.css"], js=[f"{base}/stats.js"], head=head, context=self)
+        self.web.stdHtml(_read_web("stats.html"), css=[f"{base}/stats.css"], js=[f"{base}/sun.js", f"{base}/stats.js"], head=head, context=self)
 
     def closeEvent(self, event: Any) -> None:
         global _stats_dialog
@@ -1444,6 +1485,7 @@ def widget_payload() -> Dict[str, Any]:
                        if pid_species != state.pet.species and state.shown(PET_FOR_SPECIES[pid_species])],
         "puffleColor": (PUFFLE_COLORS_BY_ID.get(state.data.get("puffle_color") or "blue") or PUFFLE_COLORS[0])["hex"],
         "birdColor": state.data.get("bird_color") or "grey",
+        "south": conf().get("hemisphere") == "south",  # (how long the days are)
         "theme": progress.get("themeColor") or onigiri_link.DEFAULT_THEME_COLOR,
         "timer": timer_payload(),
     }
@@ -1521,6 +1563,7 @@ def on_webview_content(web_content: Any, context: Any) -> None:
     if is_deck_browser:
         web_content.head += (
             f"<style>{_read_web('widget.css')}</style>"
+            f"<script>{_read_web('sun.js')}</script>"
             f"<script>{_read_web('widget.js')}</script>"
         )
 

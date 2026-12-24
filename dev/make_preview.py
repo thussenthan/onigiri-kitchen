@@ -121,6 +121,8 @@ page = f"""<!doctype html><html><head><meta charset="utf-8"><title>Kitchen previ
 <link rel="stylesheet" href="../onigiri_kitchen/web/kitchen.css">
 {theme}
 <script src="../onigiri_kitchen/web/sound.js"></script>
+<script src="../onigiri_kitchen/web/sun.js"></script>
+<script src="../onigiri_kitchen/web/outdoors.js"></script>
 <script src="../onigiri_kitchen/web/kitchen.js"></script>
 <script src="preview_data.js"></script>
 <script>{init}</script>
@@ -142,6 +144,7 @@ stats_page = f"""<!doctype html><html><head><meta charset="utf-8"><title>Stats p
 <link rel="stylesheet" href="../onigiri_kitchen/web/stats.css">
 {theme}
 <script src="stats_mock.js"></script>
+<script src="../onigiri_kitchen/web/sun.js"></script>
 <script src="../onigiri_kitchen/web/stats.js"></script>
 <script>if (new URLSearchParams(location.search).get('night')) document.documentElement.className='nightMode night-mode';</script>
 </head><body>{stats_body}

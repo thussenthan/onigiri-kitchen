@@ -12,6 +12,7 @@ const GIFTS = [{"id": "momiji", "jp": "紅葉", "name": "Maple leaf", "desc": "B
 if (q.has('hour')) window.OK_DEBUG_HOUR = parseFloat(q.get('hour'));
 if (q.has('ff')) window.OK_DEBUG_FF = parseFloat(q.get('ff'));
 window.OK_DEBUG_HOOKS = true;
+if (q.has('season')) window.OK_DEBUG_SEASON = q.get('season');
 if (q.has('rain')) window.OK_DEBUG_RAIN = q.get('rain') === '1';
 const decks = ['Pharm::Antibiotics','Anatomy::Heart','Biochem','Japanese::N4 Vocab','Micro::Bacteria'];
 const guests = [];
@@ -40,9 +41,12 @@ window.OK_INIT = {
   state: {mon: mock.mon, owned: mock.owned, hidden: [], guestsWaiting: guests.length, servedTotal: 0, today:{date:'2026-09-25', reviews:142, focus_done:2}, firstSeen:'2026-09-01', ownedOn: q.has('bonsai') ? {bonsai: new Date(Date.parse('2026-09-25') - parseInt(q.get('bonsai'))*864e5).toISOString().slice(0,10)} : {}, tutorialDone: !q.has('tour'), puffleColor: q.get('puffle') || (SPECIES_ID==='puffle' ? 'blue' : ''), puffleColors: (q.get('puffles') || (SPECIES_ID==='puffle' ? (q.get('puffle')||'blue') : '')).split(',').filter(Boolean), birdColor: q.get('bird') || (SPECIES_ID==='bird' ? 'grey' : ''), birdColors: (q.get('birds') || (SPECIES_ID==='bird' ? (q.get('bird')||'grey') : '')).split(',').filter(Boolean), room: {walls: q.get('walls')||q.get('room')||'', floor: q.get('floor')||q.get('room')||'', tables: q.get('tables')||q.get('room')||''}, roomStyles: (q.get('styles')||'').split(',').filter(Boolean), tints: (q.get('tints')||'').split(',').filter(Boolean), roomTint: {walls: q.get('twalls')||'', floor: q.get('tfloor')||'', tables: q.get('ttables')||'', cushions: q.get('tcushions')||''}, outfit: q.get('outfit')||'', outfits: (q.get('outfits')||'').split(',').filter(Boolean)},
   newRewards: (q.get('newrewards') || '').split(',').filter(Boolean),
   reviewsTotal: parseInt(q.get('trees') || '25000'),
+  cardsKnown: parseInt(q.get('known') || '3400'),
+  // the lanterns outside: made-up study days, today first (?days=40 how many, ?pending=1 nothing studied yet today)
+  studyDays: Array.from({length: parseInt(q.get('days') || '90')}, (_, i) => (i === 0 ? (q.has('pending') ? 0 : 142) : i % 11 === 10 || i % 17 === 13 ? 0 : 60 + (i * 37) % 140)),
   takeout: q.has('clean') ? {count:0, mon:0} : {count: 2, mon: 4},
   catalog: PD.catalog,
-  conf: {"focus_minutes": 25, "short_break_minutes": 5, "long_break_minutes": 15, "rounds_before_long_break": 4, "focus_card_goal": 0, "auto_open_kitchen_on_break": true, "auto_start_next_focus": false, "widget_click_opens_kitchen": true, "show_timer_chip": true, "show_timer_chip_in_reviewer": true, "show_time_left_on_chip": true, "reviews_per_guest": 10, "sound": true, "volume": 0.5, "shortcut": "Ctrl+Shift+K", "show_home_widget_without_onigiri": true, "celebrate_deck_finish": true, "pause_focus_when_idle": true, "idle_pause_minutes": 2, "last_pet": q.get('lastpet') || "", "clock_style": q.get("clock") || "analog", "theme_mode": q.get('theme') || 'anki'},
+  conf: {"focus_minutes": 25, "short_break_minutes": 5, "long_break_minutes": 15, "rounds_before_long_break": 4, "focus_card_goal": 0, "auto_open_kitchen_on_break": true, "auto_start_next_focus": false, "widget_click_opens_kitchen": true, "show_timer_chip": true, "show_timer_chip_in_reviewer": true, "show_time_left_on_chip": true, "reviews_per_guest": 10, "sound": true, "volume": 0.5, "shortcut": "Ctrl+Shift+K", "show_home_widget_without_onigiri": true, "celebrate_deck_finish": true, "pause_focus_when_idle": true, "idle_pause_minutes": 2, "last_pet": q.get('lastpet') || "", "clock_style": q.get("clock") || "analog", "theme_mode": q.get('theme') || 'anki', "seen_outside": !q.has('firstout')},
   timer: {pomo: pomo(), sound:true, volume:0.5}
 };
 window.pycmd = function(msg, cb){
@@ -102,7 +106,7 @@ if (q.get('night')) document.body.className='nightMode';
 fetch('../onigiri_kitchen/web/kitchen.html').then(r=>r.text()).then(html=>{
   document.getElementById('mount').outerHTML = html;
   const load = (src)=>new Promise(res=>{const s=document.createElement('script'); s.src=src; s.onload=res; document.body.appendChild(s);});
-  load('../onigiri_kitchen/web/sound.js').then(()=>load('../onigiri_kitchen/web/kitchen.js')).then(()=>{ if(q.get('panel')) document.getElementById(q.get('panel')).click(); if(q.get('js')) eval(q.get('js')); });
+  load('../onigiri_kitchen/web/sound.js').then(()=>load('../onigiri_kitchen/web/sun.js')).then(()=>load('../onigiri_kitchen/web/outdoors.js')).then(()=>load('../onigiri_kitchen/web/kitchen.js')).then(()=>{ if(q.get('panel')) document.getElementById(q.get('panel')).click(); if(q.get('js')) eval(q.get('js')); });
 });
 </script>
 </body></html>

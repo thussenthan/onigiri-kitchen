@@ -9,6 +9,7 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const mock = read('dev/stats_mock.js');
+const sun = read('onigiri_kitchen/web/sun.js');
 const script = read('onigiri_kitchen/web/stats.js');
 
 function render(page, range) {
@@ -34,6 +35,7 @@ function render(page, range) {
   win.window = win;
   win.location = win.location;
   vm.createContext(win);
+  vm.runInContext(sun, win);
   vm.runInContext(mock, win);
   vm.runInContext(script, win);
   return els;

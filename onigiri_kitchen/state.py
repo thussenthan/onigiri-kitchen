@@ -947,9 +947,9 @@ class KitchenState:
         result["pets"] = self.pet_snapshots()
         return result
 
-    def pet_gift(self, species: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    def pet_gift(self, species: Optional[str] = None, south: bool = False) -> Optional[Dict[str, Any]]:
         p = self.get_pet(species)
-        gift = p.maybe_gift()
+        gift = p.maybe_gift(south)
         if gift:
             gift["species"] = p.species
             if gift["id"] == "kosen":

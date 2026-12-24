@@ -6,7 +6,9 @@ Most of these can also be changed from the timer panel inside the kitchen (the d
 - `short_break_minutes` / `long_break_minutes`: break lengths.
 - `rounds_before_long_break`: focus sessions per cycle (one dango each). The long break comes after the last one.
 - `theme_mode`: light or dark for the kitchen and stats windows. `anki` follows Anki, `auto` is light by day and dark
-  at night by your computer's clock, and `light` or `dark` stay put.
+  after sunset (by the date and your computer's clock), and `light` or `dark` stay put.
+- `hemisphere`: `north` or `south`, so the seasons outside match yours. In the south, December to February is summer.
+  It also sets how long the days are: dark early in winter, late in summer.
 - `clock_style`: the restaurant clock, `analog` (wall clock) or `flip` (flip clock). Tap the clock to switch.
 - `endless_focus`: study without breaks (the ∞ button): the timer counts up and every focus-length quietly counts as a finished session.
 - `focus_card_goal`: end focus early after this many reviews (`0` = time only).

@@ -50,7 +50,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, off);
     const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
     const hour = new Date().getHours() + new Date().getMinutes() / 60;
-    const night = hour < 6 || hour >= 19.5;
+    const night = window.OKSun.isNight(window.OKSun.now(d.south));
     const theme = d.theme || '#d49083';
 
     // wall & floor

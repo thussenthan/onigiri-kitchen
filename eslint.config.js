@@ -7,8 +7,8 @@ const browser = ['window', 'document', 'navigator', 'location', 'localStorage', 
   'OffscreenCanvas', 'fetch', 'FileReader', 'DOMParser', 'XMLSerializer', 'Promise', 'IntersectionObserver', 'pycmd',
   'confirm', 'alert', 'screen', 'history', 'innerWidth', 'innerHeight', 'devicePixelRatio', 'queueMicrotask',
   'structuredClone', 'TextEncoder', 'TextDecoder', 'btoa', 'atob', 'Intl', 'sessionStorage',
-  // set by the page's other scripts (sound.js, the kitchen page, the stats page, chip.js)
-  'OK', 'OKSound', 'OKS', 'OKChip', 'OKCelebrate'];
+  // set by the page's other scripts (sound.js, outdoors.js, the kitchen page, the stats page, chip.js)
+  'OK', 'OKSound', 'OKSun', 'OKOutdoors', 'OKS', 'OKChip', 'OKCelebrate'];
 const node = ['require', 'module', 'process', '__dirname', 'console', 'Buffer', 'setTimeout'];
 
 module.exports = [

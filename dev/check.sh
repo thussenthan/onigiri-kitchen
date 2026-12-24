@@ -23,6 +23,8 @@ for f in onigiri_kitchen/web/*.js; do node --check "$f" || fail "$f"; done
 npx --yes eslint@9.14.0 --no-warn-ignored onigiri_kitchen/web tests/*.js || fail "eslint"
 step "stats page"
 node tests/stats_smoke.js || fail "stats smoke"
+step "sunrise and sunset"
+node tests/sun_check.js || fail "sun check"
 step "kitchen page in a browser"
 $PY dev/make_preview.py > /dev/null
 if [ -d node_modules/playwright ] || [ -n "$NODE_PATH" ]; then

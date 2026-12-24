@@ -161,6 +161,17 @@
   const sparrow = { on: false, t: 0, x: 0, y: 0, phase: 'none' };
   const fish = [{ x: 0, dir: 1, y: 0 }, { x: 5, dir: -1, y: 3 }];
   const shake = {}; // per-object wobble timers
+  // 散歩道, the world outside the door (outdoors.js). `scene` is where you are now.
+  let OUT = null;
+  let scene = 'in';
+  let fade = null; // { to, t }: the picture fades out and in again between the two
+  // every card you've ever reviewed, counting the ones since the kitchen opened
+  const today0 = (INIT.state && INIT.state.today) || {};
+  let reviewsToday0 = today0.reviews || 0;
+  let reviewsDay = today0.date || '';
+  let reviewsBefore = 0; // (from the days before today, if it's been open overnight)
+  let reviewsSince = 0;
+  const reviewsNow = () => (INIT.reviewsTotal || 0) + reviewsSince;
 
   const has = (id) => S.owned.includes(id) && !S.hidden.includes(id);
 
@@ -169,6 +180,14 @@
     if (window.OK_DEBUG_HOUR != null) return window.OK_DEBUG_HOUR;
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60;
+  }
+  // The sun's own hour, for anything to do with daylight: sunrise is always 6 and sunset 18:30
+  // on it, whatever the clock says that day (see sun.js). The clock on the wall uses real time.
+  function sunHour() {
+    const d = new Date();
+    // (dev preview: a season picked by hand gets the days of that season)
+    if (window.OK_DEBUG_SEASON) d.setMonth({ spring: 3, summer: 6, autumn: 9, winter: 0 }[window.OK_DEBUG_SEASON] + (conf.hemisphere === 'south' ? 6 : 0), 15);
+    return window.OKSun ? window.OKSun.hour(hourNow(), d, conf.hemisphere === 'south') : hourNow();
   }
   const SKY = [
     [0, '#10152c', '#252a4d'],
@@ -199,7 +218,8 @@
     return 0.34;
   }
   function season() {
-    const m = new Date().getMonth() + 1;
+    if (window.OK_DEBUG_SEASON) return window.OK_DEBUG_SEASON;
+    const m = ((new Date().getMonth() + (conf.hemisphere === 'south' ? 6 : 0)) % 12) + 1;
     if (m >= 3 && m <= 5) return 'spring';
     if (m >= 6 && m <= 8) return 'summer';
     if (m >= 9 && m <= 11) return 'autumn';
@@ -211,9 +231,9 @@
     const key = d.toDateString() + '|' + Math.floor(d.getHours() / 3);
     return (hash(key) % 100) < 18;
   }
-  const SEASON = season();
+  let SEASON = season();
   let raining = isRaining();
-  const SEASON_LABEL = { spring: '春 · Spring', summer: '夏 · Summer', autumn: '秋 · Autumn', winter: '冬 · Winter' }[SEASON];
+  const seasonLabel = () => ({ spring: '春 · Spring', summer: '夏 · Summer', autumn: '秋 · Autumn', winter: '冬 · Winter' }[SEASON]);
 
   // ------------------------------------------------------------ onigiri!
   // Draws an onigiri body with its top-left at (x, y). w should be odd.
@@ -1100,7 +1120,7 @@
     }
   }
   let clouds = [{ x: 10, y: 8, s: 1 }, { x: 55, y: 16, s: 0 }, { x: 90, y: 5, s: 1 }];
-  let stars = Array.from({ length: 16 }, (_, i) => ({ x: (i * 37) % 76, y: (i * 23) % 30, p: i }));
+  let stars = Array.from({ length: 40 }, (_, i) => ({ x: (i * 37) % 76, y: (i * 23 + (i > 15 ? i % 7 : 0)) % 30, p: i }));
 
   // ---------------------------------------------------------- the forest
   // Japanese trees along the road outside the window: pine, maple, cedar, sakura, bamboo and
@@ -1109,7 +1129,7 @@
   const FOREST = [[58, 'pine', 14], [8, 'maple', 12], [38, 'cedar', 16], [24, 'sakura', 12], [70, 'bamboo', 15], [48, 'ginkgo', 13],
     [16, 'pine', 10], [32, 'maple', 11], [2, 'cedar', 13], [64, 'sakura', 11], [54, 'maple', 10], [76, 'ginkgo', 11]];
   const FOREST_STEPS = [200, 500, 1000, 2000, 4000, 7000, 12000, 20000, 32000, 50000, 80000, 100000];
-  const forestSize = () => FOREST_STEPS.filter((v) => (INIT.reviewsTotal || 0) >= v).length;
+  const forestSize = () => FOREST_STEPS.filter((v) => reviewsNow() >= v).length;
   function drawTree(type, x, by, hgt, night) {
     const c = (col) => (night ? shade(col, -0.55) : col);
     const bark = c('#5a3a22');
@@ -1167,6 +1187,11 @@
     FOREST.slice(0, n).sort((a, b) => a[2] - b[2]).forEach(([fx, type, hgt]) => drawTree(type, ix + fx + 3, by, hgt, night));
   }
 
+  function windowFacts() {
+    if (!OUT) return '';
+    const w = OUT.summary();
+    return `\n${w.trees} trees and ${w.marks} landmark${w.marks === 1 ? '' : 's'} outside${w.nextTree ? `\nNext tree in ${w.nextTree.toLocaleString()} review${w.nextTree === 1 ? '' : 's'}` : ''}. Go out through the door to see them`;
+  }
   function drawWindow(h) {
     const { x, y, w } = WIN;
     const ih = WIN.h;
@@ -1188,7 +1213,8 @@
     if (raining) R(ix, iy, iw, inh, 'rgba(70,80,100,0.35)');
     // stars
     if (night && !raining) {
-      for (const s of stars) if (Math.floor(time * 1.5 + s.p) % 5) P(ix + 2 + s.x, iy + 2 + s.y, '#f5f0d8');
+      // (more of them the more cards you know by heart, like the sky outside)
+      for (const s of stars.slice(0, OUT ? clamp(OUT.summary().stars - 6, 6, stars.length) : 16)) if (Math.floor(time * 1.5 + s.p) % 5) P(ix + 2 + s.x, iy + 2 + s.y, '#f5f0d8');
     }
     // sun / moon
     if (!raining) {
@@ -1223,9 +1249,11 @@
     // tree line & street
     const tcol = night ? '#1e2a2a' : SEASON === 'autumn' ? '#b5562f' : SEASON === 'spring' ? '#e7a7bd' : SEASON === 'winter' ? '#e8eef5' : '#4f7a3a';
     for (let i = 0; i < 12; i++) ellipse(ix + i * 7 + 2, iy + inh - 9, 4, 3, i % 2 ? tcol : shade(tcol, -0.12));
+    if (OUT) OUT.drawInWindow(ix, iy + inh - 7, night);
     drawForest(ix, iy + inh - 7, night);
     R(ix, iy + inh - 6, iw, 6, night ? '#3a3440' : '#b8a88e');
     R(ix, iy + inh - 6, iw, 1, night ? '#4a4450' : '#cbbca2');
+    if (OUT) OUT.drawWindowDays(ix, iy + inh, night);
     // walkers outside
     for (const wk of walkers) {
       if (wk.penguin) {
@@ -1269,13 +1297,13 @@
     // sill
     R(x - 2, y + ih, w + 4, 3, C.woodMd);
     R(x - 2, y + ih, w + 4, 1, C.woodHi);
-    if (curtainT <= 0.5) regions.push({ x, y, w, h: ih, label: `<b>窓</b> Window\n${SEASON_LABEL}${raining ? ' · rain' : ''}\n${forestSize()} of ${FOREST.length} trees outside: more cards plant more`, click: () => callSparrow() });
+    if (curtainT <= 0.5) regions.push({ x, y, w, h: ih, label: `<b>窓</b> Window\n${seasonLabel()}${raining ? ' · rain' : ''}${windowFacts()}`, click: () => callSparrow() });
     drawCurtains();
   }
 
   // -------------------------------------------------------------- lanterns
   // The paper lanterns light up together, as one string of lights.
-  let lanternsOn = darkness(hourNow()) > 0.05;
+  let lanternsOn = darkness(sunHour()) > 0.05;
   function chochin(cx, top, h, body, lit) {
     const rx = Math.round(h * 0.42);
     R(cx - 2, top, 5, 2, C.woodDk);
@@ -1333,7 +1361,7 @@
   const LAMP_IDS = ['t0', 't1', 't2', 'kama', 's0', 's1'];
   const lamps = {};
   {
-    const dark = darkness(hourNow()) > 0.05;
+    const dark = darkness(sunHour()) > 0.05;
     LAMP_IDS.forEach((id, i) => { lamps[id] = { on: dark, glow: dark ? 1 : 0, delay: 0, seed: i * 1.7 }; });
   }
   function updateLamps(dt) {
@@ -1492,11 +1520,17 @@
       R(dx + w - 7, y + dh - kick - 15, 1, 5, '#2b1c12');
       gRef.restore();
     }
-    const label = doorShut
-      ? '<b>引き戸</b> Door\nShut for the night. Guests still slide it open to come in.\nClick to open up'
-      : '<b>引き戸</b> Door\nClick to slide it shut for the night';
-    const top = doorShut ? 0 : 32; // (the noren has the top when it's out)
-    regions.push({ x, y: y + top, w, h: dh - top, label, click: toggleDoor });
+    if (doorShut) {
+      regions.push({ x, y, w, h: dh, label: '<b>引き戸</b> Door\nShut for the night. Guests still slide it open to come in.\nClick to open up', click: toggleDoor });
+      return;
+    }
+    // (the noren has the top when it's out) An open doorway leads outside; the door itself waits at the side.
+    regions.push({ x, y: y + 32, w, h: dh - 32, label: '<b>散歩道</b> Outside\nClick to go out for a walk', click: () => goOut(true) });
+    if (doorT <= 0.01) {
+      R(x, y, 5, dh, C.woodDk); R(x, y, 4, dh, C.woodMd); R(x, y, 1, dh, C.woodHi);
+      R(x + 1, y + 60, 2, 8, '#2b1c12');
+    }
+    regions.push({ x, y: y + 32, w: 6, h: dh - 32, label: '<b>引き戸</b> Door\nClick to slide it shut for the night', click: toggleDoor });
   }
 
   function drawNoren(x, y, w) {
@@ -1533,6 +1567,15 @@
     R(x, y, w, dh, night ? '#262a44' : mix(top, '#f3e3c0', 0.55));
     R(x, y + dh - 18, w, 18, night ? '#3a3440' : '#b8a88e');
     for (let i = 0; i < 5; i++) R(x + 3 + i * 8, y + dh - 12 + (i % 2) * 4, 6, 2, night ? '#4a4450' : '#cbbca2');
+    if (OUT) {
+      // the trees across the road, the same ones as in the window
+      gRef.save();
+      gRef.beginPath();
+      gRef.rect(x, y, w, dh);
+      gRef.clip();
+      OUT.drawInDoorway(x, y + dh - 17);
+      gRef.restore();
+    }
     // guests waiting outside (up to 3 peeking silhouettes)
     const waiting = Math.min(3, S.guestsWaiting || 0);
     for (let i = 0; i < waiting; i++) {
@@ -1564,9 +1607,10 @@
     R(245, 58, 1, 4, '#2b1c12');
     regions.push({
       x: 239, y: 58, w: 13, h: 28,
-      label: preparing ? '<b>準備中</b> Preparing\nA focus session is running. Guests are lining up.'
-        : doorShut ? '<b>閉店中</b> Closed for the night\nGuests still drop in for your reviews.' : '<b>営業中</b> Open for business',
-      click: () => OKSound.pop(),
+      label: (preparing ? '<b>準備中</b> Preparing\nA focus session is running. Guests are lining up.'
+        : doorShut ? '<b>閉店中</b> Closed for the night\nGuests still drop in for your reviews.' : '<b>営業中</b> Open for business')
+        + (doorShut ? '\nClick to open the door' : '\nClick to shut the door for the night'),
+      click: toggleDoor,
     });
   }
 
@@ -1619,7 +1663,7 @@
   }
   function drawFairyLights() {
     const set = LIGHT_SETS[lightsMode % LIGHT_SETS.length];
-    const dark = darkness(hourNow()) > 0.05;
+    const dark = darkness(sunHour()) > 0.05;
     for (let x = 0; x < 254; x++) P(x, 82 + Math.round(Math.sin((x % 36) / 36 * Math.PI) * 2), '#2b2b2b');
     for (const [bx, by, i] of fairyBulbs()) {
       const on = !dark || Math.sin(time * 2.2 + i * 1.7) > -0.6;
@@ -2468,7 +2512,7 @@
   const r = (n) => Math.max(1, Math.round(n * k()));
 
   function sunbeam() {
-    const h = hourNow();
+    const h = sunHour();
     return h >= 8 && h < 16.5 && !raining;
   }
 
@@ -3458,6 +3502,7 @@
   }
 
   function startPlay(x) {
+    if (scene === 'out') { goOut(false); toast('The toys are inside'); return; }
     const who = x || pet.species;
     send('pet', `play@${who}`, (res) => {
       if (!res) return;
@@ -4145,7 +4190,7 @@
       }
       if (a.t < a.dur) continue;
       // decide what to do next
-      if (timer.phase === 'focus' || darkness(hourNow()) > 0.3 && Math.random() < 0.5) {
+      if (timer.phase === 'focus' || darkness(sunHour()) > 0.3 && Math.random() < 0.5) {
         // focus time and night time: off to bed
         sendToBed(a, rand(20, 45));
         continue;
@@ -4553,7 +4598,7 @@
     else if (SEASON === 'autumn') { rate = 1.2; type = 'momiji'; }
     else if (SEASON === 'spring') { rate = 1.6; type = 'petal-out'; }
     else if (SEASON === 'summer') {
-      const h = hourNow();
+      const h = sunHour();
       if (h >= 19 || h < 5) { rate = 0.8; type = 'firefly'; }
     }
     if (type && Math.random() < rate * dt) {
@@ -4857,6 +4902,18 @@
   // ------------------------------------------------------------------ loop
   function update(dt) {
     time += dt;
+    if (fade) {
+      const was = fade.t;
+      fade.t += dt / 0.28;
+      if (was < 1 && fade.t >= 1) switchScene(fade.to);
+      if (fade.t >= 2) fade = null;
+    }
+    if (scene === 'out') {
+      // the chef is out with you, so the restaurant waits as it is: nobody arrives, eats or leaves
+      OUT.update(dt);
+      if (partyT > 0) partyT -= dt;
+      return;
+    }
     // Rush mode speeds up service (not Tama or the scenery) to catch up fast.
     const gdt = rush ? dt * 4 : dt;
     for (const k of Object.keys(shake)) shake[k] = Math.max(0, shake[k] - dt);
@@ -4967,11 +5024,41 @@
     updateClock(dt);
   }
 
+  // the way in and out: a quick fade, like stepping through a noren
+  function drawFade() {
+    if (!fade) return;
+    v.fillStyle = `rgba(30,20,14,${clamp(1 - Math.abs(1 - fade.t), 0, 1)})`;
+    v.fillRect(0, 0, view.width, view.height);
+  }
+  function renderOutside(h) {
+    const s = cssScale * dpr;
+    g.clearRect(0, 0, W, H);
+    OUT.render(g, gTop, h);
+    v.imageSmoothingEnabled = false;
+    v.clearRect(0, 0, view.width, view.height);
+    v.drawImage(low, 0, 0, view.width, view.height);
+    v.textAlign = 'center';
+    v.textBaseline = 'middle';
+    OUT.drawTexts((ch, x, y, size, c) => {
+      v.fillStyle = c;
+      v.font = `700 ${Math.round(size * s)}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif`;
+      v.fillText(ch, x * s, y * s);
+    });
+    v.drawImage(topLayer, 0, 0, view.width, view.height);
+    // the world moves under the pointer, so what it's on is looked up every frame
+    if (mouseAt) { hover = hit(mouseAt); view.style.cursor = outCursor(); }
+    drawFade();
+    positionBubble();
+    renderPlace();
+    renderMap();
+  }
+
   function render() {
     regions = [];
     gTop.clearRect(0, 0, W, H);
-    const h = hourNow();
+    const h = sunHour();
     lanternsAuto();
+    if (scene === 'out') { renderOutside(h); return; }
     g.drawImage(bg, 0, 0);
     const lit = lanternsOn;
     drawWindow(h);
@@ -5018,14 +5105,15 @@
       gTop.globalCompositeOperation = 'source-over';
     }
     v.drawImage(topLayer, 0, 0, view.width, view.height);
+    drawFade();
     positionBubble();
   }
 
-  let lanternAutoState = darkness(hourNow()) > 0.05;
+  let lanternAutoState = darkness(sunHour()) > 0.05;
   function lanternsAuto() {
     // At dusk the lanterns light up and the candles follow one by one; at
     // dawn they all go out (anything you toggle in between stays as you left it).
-    const on = darkness(hourNow()) > 0.05;
+    const on = darkness(sunHour()) > 0.05;
     if (lanternAutoState !== on) {
       lanternAutoState = on;
       lanternsOn = on;
@@ -5040,8 +5128,11 @@
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     acc += dt;
-    // a window you're not looking at (behind Anki, say) only needs to tick over slowly
-    if (acc >= (document.hasFocus() ? 1 / 30 : 1 / 10)) {
+    // 30 frames a second indoors, 60 outside, where the whole picture moves. A window you're
+    // not looking at (behind Anki, say) only needs to tick over slowly. (The 4 ms: a frame that
+    // lands a hair early still counts, or it would be put off to the next one, and stutter.)
+    const out = scene === 'out';
+    if (acc >= (document.hasFocus() ? 1 / (out ? 60 : 30) : 1 / (out ? 20 : 10)) - 0.004) {
       update(acc);
       acc = 0;
       render();
@@ -5061,6 +5152,9 @@
     view.style.height = Math.round(H * s) + 'px';
     view.width = Math.round(W * s * dpr);
     view.height = Math.round(H * s * dpr);
+    // the plate and pad outside sit in the picture's top corners
+    $('ok-out').style.setProperty('--out-x', Math.max(8, Math.round((stage.clientWidth - W * s) / 2) + 10) + 'px');
+    $('ok-out').style.setProperty('--out-y', Math.max(8, Math.round((stage.clientHeight - H * s) / 2) + 10) + 'px');
   }
 
   // --------------------------------------------------------------- input
@@ -5075,36 +5169,66 @@
     }
     return null;
   }
-  view.addEventListener('mousemove', (e) => {
-    const p = toLow(e);
-    if (feather) { feather.x = p.x; feather.y = p.y; }
-    const r = hit(p);
-    hover = r;
+  let mouseAt = null; // the pointer, on the canvas and on the page
+  let sceneTip = null;
+  // Outside nothing pops up as you point at it or walk by. A click wobbles the thing and
+  // puts up one name tag over it, for a moment.
+  let tagTimer = 0;
+  function hideTag() { clearTimeout(tagTimer); $('ok-tip').hidden = true; sceneTip = null; }
+  function showTag(r) {
+    const words = OUT.takeNote();
+    if (words === false || scene !== 'out' || fade || !r.label) return;
+    dismissPopup($('ok-bubble'));
+    const [name, ...rest] = r.label.split('\n');
+    const tip = $('ok-tip');
+    tip.innerHTML = [name, ...(words ? [`${words[0]} ${words[1]}`] : rest)].join('\n');
+    sceneTip = r.label;
+    tip.hidden = false;
+    const stage = $('ok-stage').getBoundingClientRect();
+    const box = view.getBoundingClientRect();
+    const px = (n) => (n / W) * box.width;
+    const x = box.left - stage.left + px(r.x + r.w / 2) - tip.offsetWidth / 2;
+    const above = box.top - stage.top + px(Math.max(0, r.y)) - tip.offsetHeight - 6;
+    tip.style.left = `${clamp(x, box.left - stage.left + 6, box.right - stage.left - tip.offsetWidth - 6)}px`;
+    tip.style.top = `${clamp(above, box.top - stage.top + 6, box.bottom - stage.top - tip.offsetHeight - 6)}px`;
+    clearTimeout(tagTimer);
+    tagTimer = setTimeout(hideTag, 2800);
+  }
+  function showTip(r, cx, cy) {
     view.style.cursor = r ? 'pointer' : 'default';
     const tip = $('ok-tip');
     if (r && r.label) {
-      tip.innerHTML = r.label;
+      if (sceneTip !== r.label || tip.hidden) { tip.innerHTML = r.label; sceneTip = r.label; }
       tip.hidden = false;
       const stage = $('ok-stage').getBoundingClientRect();
-      let tx = e.clientX - stage.left + 14;
-      let ty = e.clientY - stage.top + 16;
+      let tx = cx - stage.left + 14;
+      let ty = cy - stage.top + 16;
       const tw = tip.offsetWidth;
       const th = tip.offsetHeight;
-      if (tx + tw > stage.width - 6) tx = e.clientX - stage.left - tw - 10;
-      if (ty + th > stage.height - 6) ty = e.clientY - stage.top - th - 10;
+      if (tx + tw > stage.width - 6) tx = cx - stage.left - tw - 10;
+      if (ty + th > stage.height - 6) ty = cy - stage.top - th - 10;
       tip.style.left = tx + 'px';
       tip.style.top = ty + 'px';
     } else {
       tip.hidden = true;
+      sceneTip = null;
     }
+  }
+  const outCursor = () => (hover && hover.click ? 'pointer' : OUT.flying() ? 'crosshair' : 'default'); // (open sky: a firework goes that way)
+  view.addEventListener('mousemove', (e) => {
+    const p = toLow(e);
+    mouseAt = { x: p.x, y: p.y, cx: e.clientX, cy: e.clientY };
+    if (feather) { feather.x = p.x; feather.y = p.y; }
+    hover = hit(p);
+    if (scene === 'out') view.style.cursor = outCursor(); else showTip(hover, e.clientX, e.clientY);
   });
   // right-click ends the feather toy; the button does too
   view.addEventListener('contextmenu', (e) => { if (feather) { e.preventDefault(); endPlay(); } });
-  view.addEventListener('mouseleave', () => { hover = null; $('ok-tip').hidden = true; });
+  view.addEventListener('mouseleave', () => { hover = null; mouseAt = null; if (scene !== 'out') { sceneTip = null; $('ok-tip').hidden = true; } });
   view.addEventListener('click', (e) => {
     if (feather) { if (tamaPlays()) tama.hop = 6; OKSound.pop(); return; }
     const r = hit(toLow(e));
-    if (r && r.click) r.click();
+    if (r && r.click) { if (scene === 'out') OUT.takeNote(); r.click(); if (scene === 'out') showTag(r); } else if (scene === 'out' && !fade && OUT.flying()) { hideTag(); OUT.launch(toLow(e)); }
   });
 
   // ------------------------------------------------------------ keyboard
@@ -5115,7 +5239,8 @@
   // none fire while you're typing, in a pop-up or in the tour.
   view.tabIndex = 0;
   view.setAttribute('role', 'application');
-  view.setAttribute('aria-label', 'Your pixel restaurant. Arrow keys choose something, Enter taps it, question mark lists the keys.');
+  const ROOM_ARIA = 'Your pixel restaurant. Arrow keys choose something, Enter taps it, question mark lists the keys.';
+  view.setAttribute('aria-label', ROOM_ARIA);
   view.setAttribute('aria-keyshortcuts', '?');
   const live = document.createElement('div');
   live.className = 'ok-sr';
@@ -5131,6 +5256,7 @@
     const tip = $('ok-tip');
     if (!r) { tip.hidden = true; live.textContent = ''; return; }
     tip.innerHTML = r.label;
+    sceneTip = r.label;
     tip.hidden = false;
     const box = view.getBoundingClientRect();
     const stage = $('ok-stage').getBoundingClientRect();
@@ -5141,7 +5267,7 @@
     live.textContent = plain(r.label);
   }
   view.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (scene === 'out' || e.metaKey || e.ctrlKey || e.altKey) return; // (outside, the arrows walk and fly)
     const list = tappable();
     const at = list.findIndex((r) => `${r.label}|${Math.round(r.x)}|${Math.round(r.y)}` === kbKey);
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
@@ -5162,7 +5288,146 @@
   });
   view.addEventListener('blur', () => { if (kbKey) kbSelect(null); });
 
+  // ------------------------------------------------------- going outside
+  // The doorway (or 外 Outside, or the O key) leads to the road, the garden along it and the
+  // sky. Everything there is drawn by outdoors.js with the helpers it's handed here.
+  const kit = {
+    W, H, C, rand, pick, clamp, lerp, shade, mix, SEASON, REDUCED_MOTION, theme, esc, face, onigiriShape, miniOnigiri, guestLook, drawGuest, animalInfo, skyColors, darkness,
+    R: (...a) => R(...a), ellipse: (...a) => ellipse(...a), line,
+    ctx: () => gRef,
+    blit: (cv, x, y) => gRef.drawImage(cv, Math.round(x), Math.round(y)),
+    paintOn(ctx, fn) { const prev = gRef; gRef = ctx; try { fn(ctx); } finally { gRef = prev; } },
+    region: (r) => regions.push(r),
+    sound: OKSound, say, bigToast,
+    voice: (id) => residentSound({ id }),
+    outfit: () => S.outfit || 'hachimaki', outfitBack: drawOutfitBack, outfitFront: drawOutfitFront,
+    animal(id, x, y, dir, pose, f) {
+      // (a cat resting indoors is asleep; out here she sits up and looks about)
+      if (id === 'mike' && pose === 'rest') withPet(standIn('cat'), () => catSit(x, y, { blink: Math.floor(time * 10) % 43 === 0, look: dir }));
+      else if (id === 'puffle' && pose === 'walk') withPet(standIn('puffle'), () => { const b = Math.abs(Math.sin(time * 6.5)); drawPuffle(x, y - Math.round(b * 4), { squash: b < 0.15, look: dir }); }); // (an easy bounce, for a stroll)
+      else if (ANIMAL_ART[id]) ANIMAL_ART[id](x, y, dir, pose === 'sleep' && !SLEEP_ART.has(id) ? 'rest' : pose, f);
+    },
+    flyBird: (x, y, dir) => withPet(standIn('bird'), () => drawBird(x, y, dir, { flying: true, wing: 'flap' })),
+    // your own pet first, then everyone else who lives here
+    companions: () => (pet.species ? [PET_SHOP[pet.species]] : []).concat(residents.map((a) => a.id)),
+    FOREST, FOREST_STEPS, forestSize,
+    reviews: reviewsNow, known: () => INIT.cardsKnown || 0, days: () => INIT.studyDays || [],
+    waiting: () => S.guestsWaiting || 0, shopName: onigiri.name || 'Onigiri Kitchen',
+    raining: () => raining, hour: sunHour, night: () => { const h = sunHour(); return h < 5.5 || h >= 19.5; },
+    lanternsOn: () => lanternsOn, curtainsShut: () => curtainsShut, doorShut: () => doorShut,
+    goalMet: () => conf.daily_card_goal > 0 && (S.today.reviews || 0) >= conf.daily_card_goal,
+    festive() { return festival || partyT > 0 || (kit.night() && kit.goalMet()); },
+    goIn: () => goOut(false),
+  };
+  OUT = window.OKOutdoors ? window.OKOutdoors(kit) : null;
+  // the other hemisphere picked in the settings: the world outside is planted afresh for
+  // the new season, and if you're out there you stay where you were
+  function reseason() {
+    if (season() === SEASON) return;
+    SEASON = season();
+    kit.SEASON = SEASON;
+    if (!OUT) return;
+    const { x, alt } = OUT.me;
+    OUT = window.OKOutdoors(kit);
+    if (scene === 'out') { OUT.enter(); OUT.jumpTo(x, alt); hideTag(); }
+  }
+  function goOut(out) {
+    if (!OUT || fade || (scene === 'out') === out || !pet.species) return;
+    if (feather) endPlay();
+    fade = { to: out ? 'out' : 'in', t: 0 };
+    if (!out) OUT.stopAll();
+    norenSway = 1;
+    OKSound.pluck(out ? 5 : 2);
+  }
+  function switchScene(to) {
+    scene = to;
+    const out = to === 'out';
+    kbSelect(null);
+    dismissPopup($('ok-bubble'));
+    hideTag();
+    if (out) OUT.enter(); else { OUT.leave(); norenSway = 1; }
+    $('ok-out').hidden = !out;
+    view.setAttribute('aria-label', out
+      ? 'The road outside your restaurant. Left and right walk, up flies, down comes back down or sits, Enter greets what is near, Escape goes back inside.'
+      : ROOM_ARIA);
+    renderOutBtn();
+    renderRushBtn();
+    updateStatus();
+    if (out && document.activeElement !== view && !document.querySelector('.ok-panel:not([hidden]), .ok-modal:not([hidden])')) view.focus({ preventScroll: true });
+    if (out && !conf.seen_outside) {
+      conf.seen_outside = true;
+      send('conf', JSON.stringify({ seen_outside: true }));
+      bigToast('外', 'Out for a walk', 'You stroll by yourself. <b>← →</b> walk, <b>↑</b> flies, <b>↓</b> lands or sits.<br>Click anything to meet it. Up in the air, click the open sky to launch a firework. <b>Esc</b> goes back inside.');
+    }
+  }
+  function renderOutBtn() {
+    const b = $('ok-b-out');
+    const out = scene === 'out';
+    b.innerHTML = out ? '<span class="jp">店内</span> Inside' : '<span class="jp">外</span> Outside';
+    setTip(b, out ? 'Go back inside (O)' : 'Go out for a walk. The world grows with your reviews (O)');
+    b.hidden = !OUT;
+  }
+  $('ok-b-out').addEventListener('click', () => { goOut(scene !== 'out'); view.focus({ preventScroll: true }); });
+  // the map: a little round planet in the bottom right corner, there while you're in the air. Click a
+  // spot on it to drift over there.
+  const mapCv = $('ok-out-map');
+  let mapAt = null;
+  let mapNext = 0;
+  let mapUp = false;
+  const mapSpot = (e) => { const b = mapCv.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * OUT.MAP, y: ((e.clientY - b.top) / b.height) * OUT.MAP }; };
+  function renderMap() {
+    const up = OUT.me.alt > (mapUp ? 6 : 24);
+    if (up !== mapUp) { mapUp = up; applyMap(); }
+    if (!up || conf.show_map === false || (time < mapNext && time > mapNext - 1)) return;
+    mapNext = time + 0.06;
+    if (mapCv.width !== OUT.MAP) { mapCv.width = OUT.MAP; mapCv.height = OUT.MAP; }
+    mapCv.getContext('2d').clearRect(0, 0, OUT.MAP, OUT.MAP);
+    mapCv.style.cursor = OUT.drawMap(mapCv.getContext('2d'), sunHour(), mapAt) ? 'pointer' : 'default';
+  }
+  function applyMap() {
+    const on = conf.show_map !== false;
+    $('ok-out-card').classList.toggle('on', on && mapUp);
+    $('ok-out-mapbtn').hidden = !mapUp;
+    $('ok-out-mapbtn').setAttribute('aria-pressed', String(on));
+    mapNext = 0;
+  }
+  if (OUT) {
+    mapCv.addEventListener('mousemove', (e) => { mapAt = mapSpot(e); mapNext = 0; });
+    mapCv.addEventListener('mouseleave', () => { mapAt = null; mapNext = 0; });
+    mapCv.addEventListener('click', (e) => { const name = OUT.goTo(mapSpot(e)); if (name) live.textContent = `On the way: ${name}`; mapNext = 0; view.focus({ preventScroll: true }); });
+    $('ok-out-mapbtn').addEventListener('click', () => { conf.show_map = conf.show_map === false; send('conf', JSON.stringify({ show_map: conf.show_map })); applyMap(); });
+    applyMap();
+  }
+  // the plate in the corner: where you are, and how high
+  let placeText = '';
+  function renderPlace() {
+    const p = OUT.place();
+    const text = `<b class="jp">${p.jp}</b> ${p.en}${p.sub ? `<i>${p.sub}</i>` : ''}`;
+    if (text !== placeText) { placeText = text; $('ok-out-place').innerHTML = text; }
+  }
+  const WALK = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+  const busyOutside = (e) => {
+    const t = e.target;
+    return scene !== 'out' || tourIdx >= 0 || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || !!document.querySelector('.ok-panel:not([hidden]), .ok-modal:not([hidden])');
+  };
+  document.addEventListener('keydown', (e) => {
+    if (busyOutside(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (WALK[e.key]) { if (!e.repeat) OUT.press(WALK[e.key], true); e.preventDefault(); } else if (e.key === 'Escape') { goOut(false); e.preventDefault(); e.stopPropagation(); } else if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.tagName === 'BUTTON')) {
+      if (!e.repeat) { OUT.takeNote(); const r = OUT.useNearest(regions); if (r) { live.textContent = plain(r.label); showTag(r); } }
+      e.preventDefault();
+    }
+  });
+  document.addEventListener('keyup', (e) => { if (OUT && WALK[e.key]) OUT.press(WALK[e.key], false); });
+  window.addEventListener('blur', () => { if (OUT) OUT.stopAll(); });
+  document.querySelectorAll('#ok-out [data-go]').forEach((b) => {
+    const go = b.dataset.go;
+    const up = () => OUT && OUT.press(go, false);
+    b.addEventListener('pointerdown', (e) => { if (!OUT) return; e.preventDefault(); b.setPointerCapture(e.pointerId); OUT.press(go, true); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => b.addEventListener(n, up));
+  });
+
   const SHORTCUTS = [
+    ['o', 'ok-b-out', 'Go outside, or back in'],
     ['s', 'ok-b-decor', 'Shop'], ['p', 'ok-b-pet', 'Pets'], ['t', 'ok-b-stats', 'Stats (統計)'],
     ['f', 'ok-t-main', 'Start, pause or resume the focus timer'], [',', 'ok-t-set', 'Timer settings'],
     ['m', 'ok-b-sound', 'Mute or unmute'], ['c', 'ok-b-card', 'Postcard of your restaurant'],
@@ -5180,7 +5445,7 @@
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (tourIdx >= 0 || !$('ok-starter').hidden || document.querySelector('.ok-modal:not([hidden])')) return;
     if (e.key === '?') {
-      bigToast('鍵', 'Keyboard', `${SHORTCUTS.map(([k, , n]) => `<b>${k.toUpperCase()}</b> ${n}`).join('<br>')}<br><b>Tab</b> to the picture, then <b>arrows</b> choose, <b>Enter</b> taps, <b>Esc</b> lets go`);
+      bigToast('鍵', 'Keyboard', `${SHORTCUTS.map(([k, , n]) => `<b>${k.toUpperCase()}</b> ${n}`).join('<br>')}<br><b>Tab</b> to the picture, then <b>arrows</b> choose, <b>Enter</b> taps, <b>Esc</b> lets go<br>Outside: <b>arrows</b> walk and fly, <b>Enter</b> says hello, <b>Esc</b> goes in`);
       e.preventDefault();
       return;
     }
@@ -5271,7 +5536,7 @@
     el.style.animation = 'none';
     void el.offsetWidth;
     el.style.animation = '';
-    bubbleAnchor = anchor || { x: 121, y: 70 };
+    bubbleAnchor = scene === 'out' ? (anchor || OUT.anchor) : anchor || { x: 121, y: 70 };
     positionBubble();
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => dismissPopup(el), 3200);
@@ -5395,7 +5660,9 @@
     const waiting = S.guestsWaiting || 0;
     const per = conf.reviews_per_guest || 10;
     const inside = customers.length;
-    if (timer.phase === 'focus' && timer.idle) {
+    if (scene === 'out') {
+      el.innerHTML = `<span class="jp">散歩中</span>Out for a walk${waiting ? ` · ${waiting} guest${waiting === 1 ? '' : 's'} will wait for you` : ''}`;
+    } else if (timer.phase === 'focus' && timer.idle) {
       el.innerHTML = `<span class="jp">休止</span>Focus paused while you were away. It resumes when you answer a card.`;
     } else if (timer.phase === 'focus') {
       el.innerHTML = `<span class="jp">準備中</span>Focus session running. Guests are lining up while you study.`;
@@ -5411,7 +5678,7 @@
   function renderRushBtn() {
     const b = $('ok-b-rush');
     const waiting = (S.guestsWaiting || 0) + customers.length;
-    b.hidden = !(waiting > 0 && timer.phase !== 'focus');
+    b.hidden = scene === 'out' || !(waiting > 0 && timer.phase !== 'focus');
     b.classList.toggle('on', rush);
     b.innerHTML = rush ? '<span class="jp">文</span> Collect all' : '<span class="jp">急</span> Serve faster';
     setTip(b, rush ? 'Serving at 4×. Click again to collect every tip at once' : 'Serve waiting guests at 4× speed');
@@ -5684,6 +5951,7 @@
     }
     document.querySelectorAll('.ok-panel').forEach((p) => { p.hidden = true; });
     el.hidden = !show;
+    if (show && OUT) OUT.stopAll();
     if (show && id === 'ok-settings') fillForm();
     if (show && id === 'ok-decor') renderDecor();
     if (show && id === 'ok-pet') renderPetPanel();
@@ -5730,12 +5998,12 @@
     }
   }, true);
 
-  // Light or dark: follow Anki, follow the clock (dark from 7:30pm to 5:30am,
-  // like the view out of the window), or stay light or dark.
+  // Light or dark: follow Anki, follow the sun (dark when it's
+  // dark out of the window), or stay light or dark.
   const ANKI_DARK = document.body.classList.contains('nightMode') || document.documentElement.classList.contains('night-mode');
   function applyTheme() {
     const mode = conf.theme_mode || 'anki';
-    const h = hourNow();
+    const h = sunHour();
     const dark = mode === 'dark' || (mode === 'auto' && (h < 5.5 || h >= 19.5)) || (mode === 'anki' && ANKI_DARK);
     document.body.classList.toggle('nightMode', dark);
     document.body.classList.toggle('night_mode', dark);
@@ -5757,6 +6025,7 @@
       if (c) conf = c;
       OKSound.configure({ volume: conf.volume });
       applyTheme();
+      reseason();
       renderTimer();
       updateStatus();
       $('ok-settings').hidden = true;
@@ -6345,6 +6614,7 @@
       : 'He cooks every order from the menu on the wall. Tap him to make some ahead.'), scene: () => ({ x: 104, y: 72, w: 76, h: 34 }) },
     { jp: () => sp().jp, title: () => `${pet.name}, your ${sp().name.toLowerCase()}`, text: () => `${They()} eats while you review, gets a ${sp().food} for every guest, and grows as you study. The Pet button opens ${sp().their} care card.`, scene: () => ({ x: tama.x - 14, y: 154, w: 28, h: 25 }), dom2: '#ok-b-pet' },
     { jp: 'タイマー', title: 'Pomodoro timer', text: 'Start a focus session and study; the restaurant opens for you at break time. Each dango is a finished session. Tap ∞ to study without breaks.', dom: '#ok-timer' },
+    { jp: '散歩道', title: 'The world outside', text: 'Step out through the doorway for a walk. Trees and landmarks grow with every card you review, each lantern is a day you studied, and the stars are cards you know by heart. Hold ↑ to fly.', scene: () => ({ x: 253, y: 19, w: 48, h: 110 }), dom2: '#ok-b-out' },
     { jp: '大入り', title: 'Big sessions & ideas', text: () => `After a long study, tap 急 Serve faster, then Collect all to serve everyone at once.${conf.daily_card_goal === 0 ? '' : ` Reach ${conf.daily_card_goal || 100} cards in a day for a little party.`} Ideas or bugs? Use the suggestion box on the wall. You can replay this tour from ⚙.`, scene: () => ({ x: MEYASU.x - 3, y: MEYASU.y - 5, w: MEYASU.w + 6, h: MEYASU.h + 7 }) },
   ];
   let tourIdx = -1;
@@ -6357,6 +6627,7 @@
   }
 
   function startTour() {
+    if (scene === 'out') { fade = null; switchScene('in'); } // (the tour points at things in the restaurant)
     document.querySelectorAll('.ok-panel').forEach((p) => { p.hidden = true; });
     $('ok-modal').hidden = true;
     $('ok-tour').hidden = false;
@@ -6830,6 +7101,22 @@
       S.guestsWaiting = n;
       updateStatus();
     },
+    // reviews done today, as you do them: what grows outside keeps up
+    onReviews(n, day) {
+      const was = S.today.reviews || 0;
+      if (!INIT.studyDays) INIT.studyDays = [];
+      if (day && reviewsDay && day > reviewsDay) {
+        // a new day: what's been reviewed stays, and today gets a lantern of its own
+        const gap = Math.min(140, Math.round((Date.parse(day) - Date.parse(reviewsDay)) / 864e5));
+        reviewsBefore = reviewsSince;
+        reviewsToday0 = 0;
+        INIT.studyDays = Array(gap).fill(0).concat(INIT.studyDays).slice(0, 140);
+      }
+      if (day) reviewsDay = day;
+      reviewsSince = reviewsBefore + n - reviewsToday0;
+      if (n !== was) S.today = Object.assign({}, S.today, { reviews: n });
+      INIT.studyDays[0] = n;
+    },
     onFocusDone(info) {
       S.guestsWaiting = (S.guestsWaiting || 0) + (info && info.credited ? 1 : 0);
       if (info && info.credited) focusCredited(info);
@@ -6871,6 +7158,7 @@
   paintBackground();
   syncResidents();
   renderPetButton();
+  renderOutBtn();
   renderSeigaiha();
   renderHeader();
   renderTimer();
@@ -6881,7 +7169,7 @@
   // dev preview only: draw sprites onto a test canvas
   if (window.OK_DEBUG_HOOKS) {
     window.OKD = {
-      tama, getPet: () => pet, birdOuting, residents, bedtime, seats, TABLES, roomPart, setRoom, getOutfit: () => S.outfit || 'hachimaki', MENU_DISHES, drawDish, drawDishMini, makeDish, openOshinagaki, specialTag, dharmaText, checkGift, setBonusModal, feedbackModal, serveAll,
+      get OUT() { return OUT; }, goOut, scene: () => scene, regions: () => regions, tama, getPet: () => pet, birdOuting, residents, bedtime, seats, TABLES, roomPart, setRoom, getOutfit: () => S.outfit || 'hachimaki', MENU_DISHES, drawDish, drawDishMini, makeDish, openOshinagaki, specialTag, dharmaText, checkGift, setBonusModal, feedbackModal, serveAll,
       hitAt(x, y) { render(); const r = hit({ x, y }); return r && r.label; },
       pickGift() { if (floorGifts[0]) collectGift(floorGifts[0]); },
       step(n) { for (let i = 0; i < n; i++) update(1 / 30); },
