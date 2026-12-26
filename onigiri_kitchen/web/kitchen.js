@@ -7135,14 +7135,14 @@
       INIT.studyDays[0] = n;
     },
     onFocusDone(info) {
-      S.guestsWaiting = (S.guestsWaiting || 0) + (info && info.credited ? 1 : 0);
+      if (info && typeof info.waiting === 'number') S.guestsWaiting = info.waiting; // (missing when the kitchen just opened: it has the count already)
       if (info && info.credited) focusCredited(info);
       if (!$('ok-modal').hidden) return;
       breakWelcome(info);
     },
     // endless focus: a session's worth studied, credited quietly (no pop-up)
     onEndlessBlock(info) {
-      S.guestsWaiting = (S.guestsWaiting || 0) + 1;
+      if (info && typeof info.waiting === 'number') S.guestsWaiting = info.waiting;
       focusCredited(info);
       updateStatus();
       renderTimer();

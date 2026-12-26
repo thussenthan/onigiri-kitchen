@@ -225,3 +225,25 @@ def test_turning_on_studying_outside_anki_wakes_an_idle_pause(main):
     cmd(main, "conf", json.dumps({"study_outside_anki": True, "outside_minutes_per_guest": 0}))
     assert saved["study_outside_anki"] is True and saved["outside_minutes_per_guest"] == 1
     assert not main.pomo.idle_paused and main.pomo.ends_at is not None
+
+
+def test_a_break_never_counts_the_golden_guest_twice(main):
+    sent = []
+    main._eval_kitchen = sent.append
+    main._mid_card = lambda: False
+    done = {"credited": True, "cards": 0, "seconds": 1500, "how": "f"}
+
+    def told():
+        s = next(s for s in reversed(sent) if "onFocusDone(" in s)
+        return json.loads(s[s.index("onFocusDone(") + 12:-1])
+
+    # a kitchen that opens for the break has the golden guest in its own count already
+    main.open_kitchen = lambda reason: None
+    main._on_timer_event("focus_done", dict(done))
+    assert "waiting" not in told()
+    # one that was open already is told how many there really are
+    main._dialog = object()
+    main._on_timer_event("focus_done", dict(done))
+    assert told()["waiting"] == len(main.state.data["guests"]) == 2
+    main._on_timer_event("endless_block", dict(done))
+    assert '"waiting": 3' in sent[-1]

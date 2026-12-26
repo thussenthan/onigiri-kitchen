@@ -137,6 +137,20 @@ async function main() {
   await page.waitForTimeout(500);
   await page.close();
 
+  // 1b2. a session ends: the golden guest is counted once, whether the kitchen just opened or was open
+  page = await open(`${base}/anki_order.html?hour=11&noanim=1&guests=4&clean=1`, 'break');
+  await page.waitForTimeout(800);
+  const counts = await page.evaluate(() => {
+    const n = () => Number((document.getElementById('ok-status').textContent.match(/(\d+) guests? waiting/) || [])[1] || 0);
+    window.OK.onGuests(4);
+    window.OK.onFocusDone({ credited: true });
+    const opened = n();
+    window.OK.onFocusDone({ credited: true, waiting: 5 });
+    return [opened, n()];
+  });
+  check(counts.join() === '4,5', `break: the guests waiting read ${counts.join(' then ')}, not 4 then 5`);
+  await page.close();
+
   // 1c. out through the doorway: stroll, fly up to space and back, tap whatever is there, once round, home again
   page = await open(`${base}/anki_order.html?hour=21&clean=1&rain=0&trees=160000&known=9000&animals=1&guests=4`, 'outside');
   await page.waitForTimeout(1200);

@@ -2,6 +2,10 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.14.1
+
+- **The right number of guests at a break.** When the restaurant opened by itself for a break, it counted the golden guest twice, so it said one more was waiting than really was, until somebody paid. Only the number was wrong: guests and tips were always right.
+
 ## 1.14.0
 
 - **Studying outside Anki.** A new setting for question banks, papers and anything else that isn't cards. While "Studying outside Anki" is on, the focus timer doesn't pause for being idle, and every 5 minutes of focus brings a guest (you can change how many), on top of the golden guest for finishing the session. Works with endless focus too. Cards you answer still bring guests as always, and time spent on them doesn't count as well, so nothing pays twice. It's off unless you turn it on.

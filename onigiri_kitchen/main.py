@@ -25,10 +25,12 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.14.0"
+VERSION = "1.14.1"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.14.1": ["Studying something that isn't in Anki? Turn on \"Studying outside Anki\" in ⚙ and focus time brings guests too: one every 5 minutes, with no idle pause.",
+               "The number of guests waiting is right when a break starts (it could show one too many)."],
     "1.14.0": ["Studying something that isn't in Anki? Turn on \"Studying outside Anki\" in ⚙ and focus time brings guests too: one every 5 minutes, with no idle pause."],
     "1.13.0": ["Go outside! Click the open doorway (or press O) for a walk along a road that grows with every card you've ever reviewed. Hold ↑ to fly, all the way up to the moon, and click the open sky up there to launch a firework.",
                "Each lantern on the road is a day you studied, and each star stands for 20 cards you know by heart.",
@@ -227,6 +229,9 @@ def _on_timer_event(kind: str, info: Dict[str, Any]) -> None:
         auto_open = c.get("auto_open_kitchen_on_break", True)
 
         def show_break() -> None:
+            if _dialog is not None:
+                # (a kitchen that opens now counts the golden guest itself)
+                info["waiting"] = len(state.data["guests"])
             if auto_open:
                 open_kitchen(reason="break")
             else:
@@ -239,6 +244,7 @@ def _on_timer_event(kind: str, info: Dict[str, Any]) -> None:
         # no pop-up): a dango on the skewer and a golden guest.
         state.log_focus(info.get("seconds", 0), info.get("cards", 0), "e")
         info.update(_focus_credit())
+        info["waiting"] = len(state.data["guests"])
         _eval_kitchen(f"window.OK && OK.onEndlessBlock({json.dumps(info)})")
     elif kind == "outside_guests":
         state.add_outside_guests(info.get("count", 0))
