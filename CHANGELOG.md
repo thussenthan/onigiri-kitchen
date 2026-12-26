@@ -2,6 +2,10 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.14.0
+
+- **Studying outside Anki.** A new setting for question banks, papers and anything else that isn't cards. While "Studying outside Anki" is on, the focus timer doesn't pause for being idle, and every 5 minutes of focus brings a guest (you can change how many), on top of the golden guest for finishing the session. Works with endless focus too. Cards you answer still bring guests as always, and time spent on them doesn't count as well, so nothing pays twice. It's off unless you turn it on.
+
 ## 1.13.0
 
 The world outside (散歩道).

@@ -20,6 +20,8 @@
     "celebrate_deck_finish": true,
     "pause_focus_when_idle": true,
     "idle_pause_minutes": 2,
+    "study_outside_anki": false,
+    "outside_minutes_per_guest": 5,
     "clock_style": "analog",
     "hemisphere": "north",
     "theme_mode": "anki",

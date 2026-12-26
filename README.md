@@ -53,6 +53,8 @@ break, nothing that gets sick or dies.
   A small dango timer sits in the corner of Anki's main screens; while you study it also shows about how long the
   deck has left today ("~26m left", at your own pace). Focus only counts while you're actually reviewing:
   after 2 minutes without activity (change it in ⚙) it pauses (and gives that time back), then resumes on your next card.
+  Studying something that isn't in Anki, like a question bank or a paper? Turn on **Studying outside Anki** in ⚙: focus stops
+  pausing, and every 5 minutes of it brings a guest (cards still bring their own, and nothing counts twice).
   The ↺ button next to the timer resets the cycle. Rather study without breaks? Tap **∞ endless focus**: the clock
   counts up, no break pop-ups interrupt you, and every focus-length you study still counts as a finished session.
 - **Choose your starter pet.** The first time you open the kitchen, pick a partner: Tama the cat, a puffle

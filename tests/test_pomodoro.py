@@ -152,3 +152,70 @@ def test_reset_clears_the_cycle(clock):
     advance(clock, p, 25 * 60 + 1)
     p.reset()
     assert p.phase == "idle" and p.rounds == 0
+
+
+def guests(events):
+    return sum(i["count"] for k, i in events if k == "outside_guests")
+
+
+def test_studying_outside_anki_brings_guests_and_never_pauses(clock):
+    p, events, _ = make(clock, pause_focus_when_idle=True, study_outside_anki=True, outside_minutes_per_guest=5)
+    p.start_focus()
+    advance(clock, p, 25 * 60)
+    assert guests(events) == 5 and not p.idle_paused
+    assert events[-1][0] == "focus_done" and events[-1][1]["credited"]
+    advance(clock, p, 4 * 60)  # (a break brings nobody)
+    assert guests(events) == 5
+
+
+def test_focus_time_brings_nobody_unless_the_setting_is_on(clock):
+    p, events, _ = make(clock)
+    p.start_focus()
+    advance(clock, p, 25 * 60)
+    assert guests(events) == 0
+
+
+def test_time_spent_on_cards_does_not_also_bring_a_guest(clock):
+    p, events, _ = make(clock, study_outside_anki=True, outside_minutes_per_guest=5)
+    p.start_focus()
+    for _ in range(60):  # ten minutes of cards
+        p.on_review()
+        advance(clock, p, 10)
+    assert guests(events) == 0
+    advance(clock, p, 110 + 5 * 60)  # then away to a question bank
+    assert guests(events) == 1
+
+
+def test_pauses_and_sleep_do_not_bring_guests(clock):
+    p, events, _ = make(clock, study_outside_anki=True, outside_minutes_per_guest=5)
+    p.start_focus()
+    advance(clock, p, 240)
+    p.pause()
+    clock.now += 3600
+    p.resume()
+    clock.now += 3 * 3600  # (the lid was closed)
+    p._tick()
+    assert guests(events) == 0
+    advance(clock, p, 60)
+    assert guests(events) == 1
+
+
+def test_pausing_between_ticks_loses_no_time(clock):
+    p, events, _ = make(clock, study_outside_anki=True, outside_minutes_per_guest=5)
+    p.start_focus()
+    for _ in range(5):
+        advance(clock, p, 100)
+        clock.now += 0.9
+        p.pause()
+        p.resume()
+    advance(clock, p, 1000)
+    assert events[-1][0] == "focus_done" and guests(events) == 5
+
+
+def test_endless_focus_outside_anki_brings_guests(clock):
+    p, events, _ = make(clock, endless_focus=True, study_outside_anki=True, outside_minutes_per_guest=5)
+    p.start_focus()
+    advance(clock, p, 600)
+    p.pause()
+    advance(clock, p, 600)
+    assert guests(events) == 2

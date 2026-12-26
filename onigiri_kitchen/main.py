@@ -25,10 +25,11 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.13.0"
+VERSION = "1.14.0"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.14.0": ["Studying something that isn't in Anki? Turn on \"Studying outside Anki\" in ⚙ and focus time brings guests too: one every 5 minutes, with no idle pause."],
     "1.13.0": ["Go outside! Click the open doorway (or press O) for a walk along a road that grows with every card you've ever reviewed. Hold ↑ to fly, all the way up to the moon, and click the open sky up there to launch a firework.",
                "Each lantern on the road is a day you studied, and each star stands for 20 cards you know by heart.",
                "To shut the door for the night, click the sign beside it."],
@@ -78,6 +79,8 @@ DEFAULT_CONF: Dict[str, Any] = {
     "celebrate_deck_finish": True,
     "pause_focus_when_idle": True,
     "idle_pause_minutes": 2,
+    "study_outside_anki": False,  # focus time brings guests too, for question banks, papers...
+    "outside_minutes_per_guest": 5,
     "last_pet": "",  # which pet's tab the Pets card opened on last
     "radio_on": False,  # the shelf radio, if you left it playing
     "shop_closed": [],  # shop sections you folded away
@@ -109,6 +112,7 @@ CONF_RANGES: Dict[str, Tuple[float, float]] = {
     "reviews_per_guest": (1, 1000),
     "volume": (0.0, 1.0),
     "idle_pause_minutes": (0.5, 60),
+    "outside_minutes_per_guest": (1, 120),
 }
 
 
@@ -236,6 +240,9 @@ def _on_timer_event(kind: str, info: Dict[str, Any]) -> None:
         state.log_focus(info.get("seconds", 0), info.get("cards", 0), "e")
         info.update(_focus_credit())
         _eval_kitchen(f"window.OK && OK.onEndlessBlock({json.dumps(info)})")
+    elif kind == "outside_guests":
+        state.add_outside_guests(info.get("count", 0))
+        _eval_kitchen(f"window.OK && OK.onGuests({len(state.data['guests'])})")
     elif kind == "idle_paused":
         state.log_count("idle")
         mins = info.get("minutes", 1)
@@ -963,6 +970,8 @@ def handle_kitchen_cmd(cmd: str, arg: str, dialog: Optional[KitchenDialog]) -> A
             write_conf(json.loads(arg or "{}"))
         except ValueError:
             pass
+        if pomo.idle_paused and conf().get("study_outside_anki"):
+            pomo.resume()  # (it was waiting for a card, and now it needn't)
         push_timer()
         push_chip_left()
         return conf()

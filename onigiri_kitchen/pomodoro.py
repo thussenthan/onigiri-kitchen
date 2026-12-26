@@ -4,6 +4,10 @@ Endless focus (the ∞ button) is the no-breaks version: the clock counts up,
 never stops for a break, and every focus-length of study quietly counts as a
 finished session (a dango and a golden guest) without any break pop-ups.
 
+Studying outside Anki (a setting) is for question banks, papers and the like:
+focus never pauses for want of cards, and the time itself brings guests. While
+you're answering cards those bring the guests instead, so nothing pays twice.
+
 Times are stored as absolute end timestamps, so the countdown stays accurate
 even if Qt timers are delayed while Anki is busy.
 """
@@ -19,6 +23,7 @@ from aqt.qt import QTimer
 from . import diag
 
 IDLE, FOCUS, BREAK = "idle", "focus", "break"
+CARDS_QUIET = 120  # seconds after your last answer before focus time counts as studying outside Anki
 
 
 class Pomodoro:
@@ -47,6 +52,9 @@ class Pomodoro:
         self.banked = 0.0
         self.seg_start: Optional[float] = None
         self.blocks_done = 0
+        # Studying outside Anki: focus time not yet turned into a guest.
+        self.outside_time = 0.0
+        self.last_review = 0.0
         self._last_tick = time.time()
         self._timer = QTimer(mw)
         self._timer.setInterval(1000)
@@ -68,12 +76,15 @@ class Pomodoro:
     def _idle_limit(self) -> Optional[float]:
         """Seconds without review activity before focus pauses (None = off)."""
         c = self._conf()
-        if not c.get("pause_focus_when_idle", True):
+        if self._outside_mode() or not c.get("pause_focus_when_idle", True):
             return None
         try:
             return max(30.0, float(c.get("idle_pause_minutes", 2)) * 60)
         except (TypeError, ValueError):
             return 120.0
+
+    def _outside_mode(self) -> bool:
+        return bool(self._conf().get("study_outside_anki", False))
 
     def _card_goal(self) -> int:
         try:
@@ -171,6 +182,9 @@ class Pomodoro:
         self._emit()
 
     def pause(self) -> None:
+        now = time.time()
+        gap = now - self._last_tick  # (the part of a second since the last tick)
+        self._count_outside(gap - self._slept(now))
         if self.endless and self.phase == FOCUS:
             if self.seg_start is not None:
                 self.banked = self.elapsed()
@@ -220,6 +234,7 @@ class Pomodoro:
         self.paused_remaining = None
         self.rounds = 0
         self.focus_cards = 0
+        self.outside_time = 0.0
         self.long_break = False
         self._emit()
 
@@ -236,6 +251,7 @@ class Pomodoro:
             self.resume()
 
     def on_review(self) -> None:
+        self.last_review = time.time()
         self.touch()
         if self.endless and self.phase == FOCUS:
             self.focus_cards += 1
@@ -268,8 +284,26 @@ class Pomodoro:
         self._last_tick = now
         return gap - 1 if gap > 30 and not self._idle_limit() else 0.0
 
+    def _count_outside(self, seconds: float) -> None:
+        """Focus time spent studying outside Anki: every few minutes of it brings a guest."""
+        running = self.ends_at is not None or (self.endless and self.seg_start is not None)
+        if self.phase != FOCUS or not running or not self._outside_mode():
+            return
+        if time.time() - self.last_review < CARDS_QUIET:
+            return  # (you're doing cards, and those bring their own guests)
+        self.outside_time += max(0.0, seconds)
+        per = self._minutes("outside_minutes_per_guest", 5) * 60
+        # (half a second of slack, so a whole session brings its last guest before the break)
+        count = int((self.outside_time + 0.5) // per)
+        if count:
+            self.outside_time = max(0.0, self.outside_time - count * per)
+            self._on_event("outside_guests", {"count": count})
+
     def _tick(self) -> None:
-        asleep = self._slept(time.time())
+        now = time.time()
+        before = self._last_tick
+        asleep = self._slept(now)
+        self._count_outside(now - before - asleep)
         if asleep and self.phase == FOCUS:
             if self.endless and self.seg_start is not None:
                 self.seg_start += asleep

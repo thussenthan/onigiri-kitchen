@@ -581,7 +581,7 @@
       card('Guests served', `${unitWord(bg.unit)} · ${rangeName()}`, columns(bg.list.map((x) => ({ label: x.label, value: x.value, tip: `<b>${bucketTitle(x)}</b>\n${num(x.value)} guest${x.value === 1 ? '' : 's'}` })), kfmt)) +
       card('Mon earned', `${unitWord(bm.unit)} · ${rangeName()}`, area(bm.list.map((x) => ({ label: x.label, value: x.value, tip: `<b>${bucketTitle(x)}</b>\n${num(x.value)} 文` })), kfmt)) +
       card('Guests by type', 'since stats began', stack([
-        { slot: 1, label: 'Regular', value: kinds.regular || 0, note: 'Every 10 reviews in a deck' },
+        { slot: 1, label: 'Regular', value: kinds.regular || 0, note: 'From reviews, or time studying outside Anki' },
         { slot: 2, label: '金 Golden', value: kinds.golden || 0, note: 'From finished focus sessions' },
         { slot: 3, label: '梅 Sour plum', value: kinds.leech || 0, note: 'Leech cards you got right' },
       ]), 'wide') +

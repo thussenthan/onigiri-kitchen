@@ -338,7 +338,7 @@
   const ACC_COLORS = ['#3b4a6b', '#c8412f', '#6f9a5c', '#e0a13a', '#8e5aa8', '#3d8a9a'];
 
   function guestLook(guest) {
-    const key = guest.deck || guest.kind || 'guest';
+    const key = guest.deck || (guest.from === 'focus' ? `focus${guest.look}` : guest.kind) || 'guest';
     const hv = hash(key);
     return {
       flavor: FLAVORS[hv % FLAVORS.length],
@@ -4494,6 +4494,7 @@
         ? `<b>梅干し</b> The sour plum is smiling!\nYou finally got that tricky card in “${deckLeaf(gst.deck)}”`
         : `<b>梅干し</b> A grumpy sour plum\nA leech card you just got right in “${deckLeaf(gst.deck)}”`;
     }
+    if (gst.from === 'focus') return `<b>${c.look.flavor.jp}</b> A ${c.look.flavor.name.toLowerCase()} regular\nCame by while you studied outside Anki`;
     return `<b>${c.look.flavor.jp}</b> A ${c.look.flavor.name.toLowerCase()} regular\nfrom “${deckLeaf(gst.deck)}” · ${gst.reviews || 10} reviews`;
   }
 
@@ -6975,7 +6976,7 @@
     modal(
       '再開',
       "Break's over",
-      'Your guests will keep arriving while you study.<br>Every review sends someone your way.<span class="ok-cheer"><span class="jp">頑張って!</span><br>You\'ve got this!</span>',
+      `Your guests will keep arriving while you study.<br>${conf.study_outside_anki ? 'Focus time and reviews both send someone your way.' : 'Every review sends someone your way.'}<span class="ok-cheer"><span class="jp">頑張って!</span><br>You've got this!</span>`,
       [
         ['勉強<small>Back to studying</small>', 'ok-hanko ok-hanko-wide', () => send('study')],
         ['Stay a little', 'ok-ghost', null],

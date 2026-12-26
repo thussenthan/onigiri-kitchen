@@ -202,3 +202,26 @@ def test_seasonal_keepsakes_follow_the_hemisphere(main):
 
     assert "momiji" in pools(False) and "hanabira" not in pools(False)
     assert "hanabira" in pools(True) and "momiji" not in pools(True)
+
+
+def test_studying_outside_anki_seats_a_guest_with_no_deck(main):
+    main._on_timer_event("outside_guests", {"count": 2})
+    waiting = main.state.data["guests"]
+    assert len(waiting) == 2 and all(g["kind"] == "regular" and g["deck"] is None for g in waiting)
+    cmd(main, "claim")
+    snap = cmd(main, "pay", json.dumps({"base": 3, "dishBonus": 0, "deck": None, "kind": "regular"}))
+    assert snap["tip"] == 3 and main.state.data["serving"] == []
+    main.state.sync_today({"42": 10}, 10, {"42": "Spanish"})
+    main.state.sync_today({}, 10, {"42": "Spanish"})  # (undoing cards only takes back the cards' own guest)
+    assert [g.get("from") for g in main.state.data["guests"]] == ["focus"]
+
+
+def test_turning_on_studying_outside_anki_wakes_an_idle_pause(main):
+    saved = {}
+    main.mw.addonManager.writeConfig = lambda n, c: saved.update(c)
+    main.mw.addonManager.getConfig = lambda n: dict(saved)
+    main.pomo.start_focus()
+    main.pomo.paused_remaining, main.pomo.ends_at, main.pomo.idle_paused = 600, None, True
+    cmd(main, "conf", json.dumps({"study_outside_anki": True, "outside_minutes_per_guest": 0}))
+    assert saved["study_outside_anki"] is True and saved["outside_minutes_per_guest"] == 1
+    assert not main.pomo.idle_paused and main.pomo.ends_at is not None

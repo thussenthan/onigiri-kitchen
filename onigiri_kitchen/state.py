@@ -532,6 +532,14 @@ class KitchenState:
             guests.append(guest)
         return True
 
+    def add_outside_guests(self, count: int) -> None:
+        """Guests brought by time spent studying outside Anki (no deck, no cards)."""
+        self.roll_day()
+        for _ in range(max(0, int(count))):
+            # (each gets a look of its own, since there's no deck to take one from)
+            self.add_guest({"deck": None, "kind": "regular", "reviews": 0, "from": "focus", "look": random.randrange(1 << 30)})
+        self.save_soon()
+
     def add_review(self, deck: str, leech_success: bool, reviews_per_guest: int,
                    db_counts: Optional[Dict[str, int]] = None, deck_id: Any = None,
                    names: Optional[Dict[str, str]] = None) -> bool:

@@ -1375,3 +1375,4 @@ button:focus-visible, [role="button"]:focus-visible, a:focus-visible, input:focu
 .ok-tint.ok-tint-new:not(:disabled):hover { opacity: 0.9; }
 .ok-tint:disabled { cursor: not-allowed; opacity: 0.3; }
 .ok-tint i { font-style: normal; font-size: 12px; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,0.7); }
+.ok-form .ok-check .ok-check-text { display: block; font-size: inherit; color: inherit; }
