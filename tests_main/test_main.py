@@ -247,3 +247,41 @@ def test_a_break_never_counts_the_golden_guest_twice(main):
     assert told()["waiting"] == len(main.state.data["guests"]) == 2
     main._on_timer_event("endless_block", dict(done))
     assert '"waiting": 3' in sent[-1]
+
+
+def test_both_menu_items_have_their_shortcut(main):
+    made = []
+
+    class Action:
+        def __init__(self, label, parent):
+            self.label, self.key = label, None
+            self.triggered = types.SimpleNamespace(connect=lambda f: setattr(self, "run", f))
+
+        def setShortcut(self, key):
+            self.key = key
+
+    main.QAction, main.QKeySequence = Action, lambda s: s
+    main.mw.form.menuTools.addAction = made.append
+    main._add_menu()
+    assert [a.key for a in made] == ["Ctrl+Shift+K", "Ctrl+Shift+F"]
+    made[1].run(False)  # (Qt passes "checked")
+    assert main.pomo.phase == "focus"
+
+
+def test_the_focus_shortcut_pauses_and_resumes_but_never_restarts(main):
+    main.toggle_focus_timer()
+    assert main.pomo.phase == "focus" and not main.pomo.snapshot()["paused"]
+    main.pomo.focus_cards = 7
+    main.toggle_focus_timer()
+    assert main.pomo.snapshot()["paused"]
+    main.toggle_focus_timer()
+    assert not main.pomo.snapshot()["paused"] and main.pomo.focus_cards == 7
+
+
+def test_the_focus_shortcut_says_break_during_a_break(main):
+    said = []
+    main.tooltip = lambda msg, **k: said.append(msg)
+    main.pomo.start_break()
+    main.toggle_focus_timer()
+    main.toggle_focus_timer()
+    assert said == ["休憩 Break paused", "休憩 Break resumed"] and main.pomo.phase == "break"

@@ -25,10 +25,11 @@ from .state import BIRD_COLORS, CATALOG, OUTFITS, ROOM_STYLES, TINTS, TINT_PRICE
 ADDON_DIR = os.path.dirname(__file__)
 PACKAGE = mw.addonManager.addonFromModule(__name__)
 CMD_PREFIX = "okitchen:"
-VERSION = "1.14.1"
+VERSION = "1.15.0"
 
 # what's new, shown once (as a note when the kitchen opens) after updating to that version
 WHATS_NEW = {
+    "1.15.0": ["Start, pause or resume the focus timer from Anki's main window with Ctrl+Shift+F (Cmd+Shift+F on a Mac). Ctrl+Shift+K still opens the kitchen, and you can change both in the add-on's config."],
     "1.14.1": ["Studying something that isn't in Anki? Turn on \"Studying outside Anki\" in ⚙ and focus time brings guests too: one every 5 minutes, with no idle pause.",
                "The number of guests waiting is right when a break starts (it could show one too many)."],
     "1.14.0": ["Studying something that isn't in Anki? Turn on \"Studying outside Anki\" in ⚙ and focus time brings guests too: one every 5 minutes, with no idle pause."],
@@ -77,6 +78,7 @@ DEFAULT_CONF: Dict[str, Any] = {
     "sound": True,
     "volume": 0.5,
     "shortcut": "Ctrl+Shift+K",
+    "focus_shortcut": "Ctrl+Shift+F",
     "show_home_widget_without_onigiri": True,
     "celebrate_deck_finish": True,
     "pause_focus_when_idle": True,
@@ -1797,18 +1799,33 @@ def on_profile_close() -> None:
     state.save()
 
 
-def _add_menu() -> None:
-    menu = mw.form.menuTools
-    open_action = QAction("Onigiri Kitchen", mw)
-    shortcut = str(conf().get("shortcut") or "").strip()
-    if shortcut:
-        open_action.setShortcut(QKeySequence(shortcut))
-    open_action.triggered.connect(lambda: open_kitchen())
-    menu.addAction(open_action)
+def toggle_focus_timer() -> None:
+    """Start, pause or resume, like the kitchen's own button (F): pressing it
+    again never restarts a session that's under way."""
+    snap = pomo.snapshot()
+    what = "休憩 Break" if pomo.phase == "break" else "集中 Focus"
+    if pomo.phase == "idle":
+        pomo.start_focus()
+        tooltip("集中 Focus started", period=1500)
+    elif snap["paused"]:
+        pomo.resume()
+        tooltip(f"{what} resumed", period=1500)
+    else:
+        pomo.pause()
+        tooltip(f"{what} paused", period=1500)
 
-    focus_action = QAction("Onigiri Kitchen: Start Focus Timer", mw)
-    focus_action.triggered.connect(lambda: pomo.start_focus())
-    menu.addAction(focus_action)
+
+def _add_menu() -> None:
+    for label, key, run in (
+        ("Onigiri Kitchen", "shortcut", lambda: open_kitchen()),
+        ("Onigiri Kitchen: Start or Pause Focus Timer", "focus_shortcut", toggle_focus_timer),
+    ):
+        action = QAction(label, mw)
+        shortcut = str(conf().get(key) or "").strip()
+        if shortcut:
+            action.setShortcut(QKeySequence(shortcut))
+        action.triggered.connect(lambda *_, run=run: run())
+        mw.form.menuTools.addAction(action)
 
 
 def setup() -> None:

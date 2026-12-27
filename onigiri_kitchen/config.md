@@ -20,7 +20,7 @@ Most of these can also be changed from the timer panel inside the kitchen (the d
 - `show_time_left_on_chip`: while you study (and on a deck's overview), the timer chip also shows about how long what's due today will take at your own pace, e.g. "~25m left". It updates after every card. Also in Settings: "Show the time left on the dango timer".
 - `reviews_per_guest`: how many reviews in a deck bring one guest to your restaurant.
 - `sound` / `volume`: soft koto sounds, chimes and meows (0.0–1.0).
-- `shortcut`: keyboard shortcut for Tools → Onigiri Kitchen (restart Anki after changing it). `Ctrl` means Cmd on a Mac.
+- `shortcut` / `focus_shortcut`: keyboard shortcuts for Tools → Onigiri Kitchen (default `Ctrl+Shift+K`) and for starting, pausing or resuming the focus timer (default `Ctrl+Shift+F`). `Ctrl` means Cmd on a Mac. Leave one empty (`""`) for no shortcut. Restart Anki after changing them.
 - `show_home_widget_without_onigiri`: without Onigiri, show the kitchen widget under the deck list on Anki's main screen. With Onigiri, place the widget with Onigiri's own layout editor instead (Onigiri settings → main menu layout; it's listed as "Onigiri Kitchen · おにぎり食堂").
 - `celebrate_deck_finish`: confetti and a little fanfare when you finish a deck (the "Congratulations" screen right after reviewing). It's skipped if your system has "reduce motion" turned on.
 - `onigiri_progress_popups`: show Onigiri's "Daily Special: 25% / 50% / 75% complete" pop-ups while you study (default off; the pop-up when you unlock the dish is unaffected).

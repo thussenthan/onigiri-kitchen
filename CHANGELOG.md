@@ -2,6 +2,11 @@
 
 What changed in each release. Newest first. (The last release's short note is also shown inside the kitchen, once, after you update.)
 
+## 1.15.0
+
+- **A shortcut for the focus timer.** Ctrl+Shift+F (Cmd+Shift+F on a Mac) starts, pauses or resumes it from Anki's main window, next to Ctrl+Shift+K for opening the kitchen. Change either in the add-on's config (`focus_shortcut`, `shortcut`).
+- **The Tools menu's focus timer item no longer restarts a running session.** Choosing it again pauses, then resumes.
+
 ## 1.14.1
 
 - **The right number of guests at a break.** When the restaurant opened by itself for a break, it counted the golden guest twice, so it said one more was waiting than really was, until somebody paid. Only the number was wrong: guests and tips were always right.

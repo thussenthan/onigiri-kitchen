@@ -16,6 +16,7 @@
     "sound": true,
     "volume": 0.5,
     "shortcut": "Ctrl+Shift+K",
+    "focus_shortcut": "Ctrl+Shift+F",
     "show_home_widget_without_onigiri": true,
     "celebrate_deck_finish": true,
     "pause_focus_when_idle": true,

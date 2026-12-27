@@ -150,7 +150,7 @@ Onigiri is recommended but optional. Without it, the kitchen uses its own washi-
 
 **Opening the kitchen:** click the restaurant picture on Onigiri's main screen (Shift-click keeps Onigiri's
 own expand view), click the shop-front icon next to Onigiri's buttons, click the corner dango timer, or use
-**Tools → Onigiri Kitchen** (Ctrl+Shift+K, or Cmd+Shift+K on a Mac).
+**Tools → Onigiri Kitchen** (Ctrl+Shift+K, or Cmd+Shift+K on a Mac). Start, pause or resume the focus timer from Anki's main window with Ctrl+Shift+F (Cmd+Shift+F).
 
 ## Home-screen widget
 

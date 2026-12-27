@@ -58,7 +58,7 @@ You study, guests arrive. You take a break, you get to enjoy them.
 ![Make it yours](https://raw.githubusercontent.com/thussenthan/onigiri-kitchen/main/docs/styles.png)
 
 ### How to open it
-Click the restaurant picture on Onigiri's main screen (Shift-click keeps Onigiri's normal view), click the shop-front icon next to Onigiri's buttons, click the dango timer in the corner, or use **Tools → Onigiri Kitchen** (Ctrl+Shift+K, or Cmd+Shift+K on a Mac).
+Click the restaurant picture on Onigiri's main screen (Shift-click keeps Onigiri's normal view), click the shop-front icon next to Onigiri's buttons, click the dango timer in the corner, or use **Tools → Onigiri Kitchen** (Ctrl+Shift+K, or Cmd+Shift+K on a Mac). Start, pause or resume the focus timer from Anki's main window with Ctrl+Shift+F (Cmd+Shift+F).
 
 ### Your data
 Onigiri Kitchen never changes Onigiri's files. It reads your restaurant name, level, theme, which restaurants you own and your Specials Book, and (unless you turn them back on in ⚙) hides Onigiri's 25% / 50% / 75% daily-special pop-ups while Anki is open. Your XP and Taiyaki coins are untouched. Onigiri is recommended but not required.
